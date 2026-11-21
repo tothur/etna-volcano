@@ -343,8 +343,8 @@ body:not(.show-labels) .label { display: none; }
 </script>
 <script type="module">
 import * as THREE from 'three';
-import { createTabletop } from './quest-tabletop.mjs?v=20261121etna2';
-import { eruptionClock, paroxysmEvolution, summitHeight, SUMMIT_GLSL, createEruption } from './eruption-model.mjs?v=20261121etna2';
+import { createTabletop } from './quest-tabletop.mjs?v=20261121etna4';
+import { eruptionClock, paroxysmEvolution, summitHeight, SUMMIT_GLSL, createEruption } from './eruption-model.mjs?v=20261121etna4';
 import { clipmapCenter } from './terrain-lod.mjs';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { Sky } from 'three/addons/objects/Sky.js';
@@ -677,8 +677,11 @@ const FRAG_COLOR = /* glsl */`
     vec2 duv = (vW.xz - uDepXZ) / uDepS;
     float inW = step(0.0, duv.x) * step(duv.x, 1.0) * step(0.0, duv.y) * step(duv.y, 1.0);
     float dep = uDepOn * inW * texture(tDep, clamp(duv, 0.0, 1.0)).r;
-    vec3 freshLava = lin(vec3(0.09, 0.085, 0.085)) * (0.75 + 0.50 * n4) * (0.85 + 0.30 * n5);
-    col = mix(col, freshLava, smoothstep(0.012, 0.09, dep));
+    if (dep > 0.008) {
+      vec3 clinker = voro(vW.xz / 10.0);
+      vec3 freshLava = lin(vec3(0.055, 0.052, 0.056)) * (0.68 + 0.55 * n4) * (0.78 + 0.44 * clinker.z);
+      col = mix(col, freshLava, smoothstep(0.010, 0.085, dep));
+    }
   }
   // Dark basaltic tephra dusting downwind toward Zafferana Etnea & Catania
   vec2 fuv = (vW.xz - uFallXZ) / uFallS;
@@ -726,12 +729,22 @@ const FRAG_EMIS = /* glsl */`
     if (uDepOn > 0.5 && duv.x > 0.0 && duv.y > 0.0 && duv.x < 1.0 && duv.y < 1.0) {
       vec2 dep = texture(tDep, duv).rg;
       if (dep.r > 0.008 && dep.g > 0.02) {
-        vec3 vb = voro(vW.xz / 14.0);
-        float crustCrack = 1.0 - smoothstep(0.0, 0.28, vb.y);
-        float coreFlow = smoothstep(0.02, 0.14, dep.r);
+        vec2 flowDrift = vec2(uTime * 0.015, uTime * 0.008);
+        vec3 plate = voro(vW.xz / 32.0 - flowDrift);
+        vec3 fineV = voro(vW.xz / 10.5 - flowDrift * 2.0);
+        float plateCrack = 1.0 - smoothstep(0.0, 0.17, plate.y);
+        float fineCrack = 1.0 - smoothstep(0.0, 0.20, fineV.y);
+        float crustBreak = max(plateCrack, fineCrack * 0.80);
+        float coreFlow = smoothstep(0.014, 0.12, dep.r);
+        float openChannel = smoothstep(0.42, 0.86, dep.g);
         float heat = dep.g * dep.g;
-        float glowL = coreFlow * heat * (0.28 + 1.85 * crustCrack) * pulse;
-        totalEmissiveRadiance += mix(vec3(1.0, 0.18, 0.02), vec3(1.0, 0.55, 0.10), clamp(heat, 0.0, 1.0)) * glowL * 3.4;
+        float glowL = coreFlow * heat * (0.12 + 0.55 * openChannel + 1.55 * crustBreak) * pulse;
+        vec3 lowCol = vec3(0.85, 0.05, 0.005);
+        vec3 midCol = vec3(1.0, 0.26, 0.015);
+        vec3 hotCol = vec3(1.0, 0.72, 0.18);
+        vec3 lavaCol = mix(lowCol, midCol, smoothstep(0.08, 0.62, dep.g));
+        lavaCol = mix(lavaCol, hotCol, smoothstep(0.74, 0.98, dep.g) * (0.35 + 0.65 * crustBreak));
+        totalEmissiveRadiance += lavaCol * glowL * 2.35;
       }
     }
   }
@@ -868,7 +881,7 @@ const EU = {
   tAtlas: { value: tAtlas }, uCamR: { value: new THREE.Vector3() }, uCamU: { value: new THREE.Vector3() }, uCamB: { value: new THREE.Vector3() },
   uSunDir: { value: sunDir.clone() }, uSunCol: { value: new THREE.Color(1.0, 0.93, 0.82).multiplyScalar(1.35) },
   uSky: { value: new THREE.Color(0.33, 0.37, 0.43) }, uBounce: { value: new THREE.Color(0.10, 0.09, 0.07) },
-  uFogCol: { value: new THREE.Color() }, uFogD: { value: 0 }, uStreak: { value: 0.07 },
+  uFogCol: { value: new THREE.Color() }, uFogD: { value: 0 }, uStreak: { value: 0.15 },
   tNoiseS: { value: tNoise }, uTimeS: { value: 0 },
 };
 const SMOKE_VS = /* glsl */`
@@ -913,7 +926,8 @@ void main() {
   vec3 vdir = normalize(vWP - cameraPosition);
   float sunFwd = max(dot(vdir, uSunDir), 0.0); float sf2 = sunFwd * sunFwd;
   col += uSunCol * vCol.rgb * (sf2 * sf2 * sf2) * (1.0 - tx.b) * 1.6;      // silver lining toward the sun
-  col += vec3(1.0, 0.36, 0.08) * vPar.x * (0.35 + thick) * smoothstep(0.85, 0.1, vUv.y) * 2.5;  // incandescent underglow
+  vec3 underCol = mix(vec3(1.0, 0.24, 0.03), vec3(1.0, 0.62, 0.16), clamp(vPar.x * 0.65, 0.0, 1.0));
+  col += underCol * vPar.x * (0.38 + thick) * smoothstep(0.88, 0.08, vUv.y) * 3.6;  // fiery lava-fountain underglow
   float fog = 1.0 - exp(-uFogD * uFogD * vDist * vDist);
   col = mix(col, uFogCol, fog);
   gl_FragColor = vec4(col * a, a);
@@ -936,9 +950,11 @@ uniform vec3 uFogCol; uniform float uFogD;
 varying vec2 vQ; varying vec4 vCol; varying float vDist;
 void main() {
   float r = length(vQ); if (r > 1.0) discard;
-  float a = pow(1.0 - r, 1.6);
+  float core = exp(-r * r * 5.2);
+  float halo = pow(1.0 - r, 2.0) * 0.55;
+  float a = core + halo;
   float fog = exp(-uFogD * uFogD * vDist * vDist);
-  gl_FragColor = vec4(vCol.rgb * a * vCol.a * fog, 1.0);
+  gl_FragColor = vec4(vCol.rgb * (1.0 + 0.85 * core) * a * vCol.a * fog, 1.0);
 }`;
 const quad = new THREE.PlaneGeometry(1, 1);
 function makeInstanced(max, attrs) {
@@ -1066,8 +1082,13 @@ class Glow {
       A.iPos[n * 3] = this.px[i]; A.iPos[n * 3 + 1] = this.py[i]; A.iPos[n * 3 + 2] = this.pz[i];
       A.iVel[n * 3] = this.vx[i]; A.iVel[n * 3 + 1] = this.vy[i]; A.iVel[n * 3 + 2] = this.vz[i];
       A.iSize[n] = this.size[i];
-      // blackbody-ish ramp: dull red -> orange -> yellow
-      A.iCol[n * 4] = mix(1.2, 7.0, T); A.iCol[n * 4 + 1] = mix(0.12, 2.8, T * T); A.iCol[n * 4 + 2] = mix(0.02, 0.6, T * T * T); A.iCol[n * 4 + 3] = smooth(0, 0.15, T + 0.05);
+      const Tc = clamp(T, 0, 1.2);
+      const T2 = Tc * Tc, T3 = T2 * Tc;
+      // blackbody basalt magma ramp: cherry crimson -> molten orange -> searing white-gold jet core
+      A.iCol[n * 4] = mix(1.4, 9.5, Math.min(1, Tc));
+      A.iCol[n * 4 + 1] = mix(0.10, 4.8, Math.min(1.25, T2));
+      A.iCol[n * 4 + 2] = mix(0.01, 1.9, Math.min(1.3, T3));
+      A.iCol[n * 4 + 3] = smooth(0, 0.16, Tc + 0.06);
       n++;
     }
     this.g.instanceCount = n;
@@ -1083,7 +1104,7 @@ const camFwd = new THREE.Vector3();
 const smoke = new Smoke(SMALL ? 8000 : 30000), glow = new Glow(SMALL ? 3000 : 9000);
 
 // Separate qualitative layers for Valle del Bove molten lava flows and SE downwind basaltic tephra.
-const DEP_N = 512, DEP_S = 24000, DEP_X = VDB.x - DEP_S / 2, DEP_Z = VDB.z - DEP_S / 2;
+const DEP_N = 512, DEP_S = 14500, DEP_X = (VENT.x + VDB.x) * 0.5 + 900 - DEP_S / 2, DEP_Z = (VENT.z + VDB.z) * 0.5 + 300 - DEP_S / 2;
 const FALL_N = 256, FALL_S = 38000, FALL_X = CX + 4500 - FALL_S / 2, FALL_Z = CZ + 3000 - FALL_S / 2;
 const depData = new Uint8Array(DEP_N*DEP_N*2), fallData = new Uint8Array(FALL_N*FALL_N);
 const tDep = new THREE.DataTexture(depData,DEP_N,DEP_N,THREE.RGFormat,THREE.UnsignedByteType);
@@ -1639,7 +1660,16 @@ function renderEruption() {
   for (const d of snapshot.glow) { const i = glow.spawn(0, d.x, d.y * exag, d.z, d.vx, d.vy * exag, d.vz, 1, d.size, d.temp); glow.age[i] = 0.1; }
   const forward = S.clock >= lastPaintClock;
   if (snapshot.flowDeposits.length > 0) {
-    if (!hadDep || !forward || snapshot.flowDeposits.length !== lastDepCount || Math.abs(S.clock - lastDepHeatClock) >= 12) {
+    const heatStale = Math.abs(S.clock - lastDepHeatClock) >= 35;
+    if (hadDep && forward && !heatStale && snapshot.flowDeposits.length >= lastDepCount) {
+      if (snapshot.flowDeposits.length > lastDepCount) {
+        for (let idx = lastDepCount; idx < snapshot.flowDeposits.length; idx++) {
+          paintDeposit(depData, DEP_N, DEP_S, DEP_X, DEP_Z, snapshot.flowDeposits[idx], 2);
+        }
+        tDep.needsUpdate = true;
+        lastDepCount = snapshot.flowDeposits.length;
+      }
+    } else if (!hadDep || !forward || heatStale || snapshot.flowDeposits.length !== lastDepCount) {
       depData.fill(0);
       for (const d of snapshot.flowDeposits) paintDeposit(depData, DEP_N, DEP_S, DEP_X, DEP_Z, d, 2);
       tDep.needsUpdate = true;

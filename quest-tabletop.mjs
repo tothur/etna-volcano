@@ -509,7 +509,8 @@ void main() {
   float thick = tx.b;
   vec3 light = uSky * (0.65 + 0.35 * n.y) + uBounce * max(-n.y, 0.0) + uSunCol * diff * vHeatShade.y * (1.0 - 0.3 * thick);
   vec3 col = vCol.rgb * (light + uSunCol * vSilver * (1.0 - thick));
-  col += vec3(1.0, 0.38, 0.09) * vHeatShade.x * (0.4 + thick) * smoothstep(0.85, 0.1, vUvY) * 2.9;
+  vec3 underCol = mix(vec3(1.0, 0.26, 0.04), vec3(1.0, 0.62, 0.18), clamp(vHeatShade.x * 0.6, 0.0, 1.0));
+  col += underCol * vHeatShade.x * (0.4 + thick) * smoothstep(0.88, 0.08, vUvY) * 3.5;
   gl_FragColor = vec4(col * a, a);
 }`;
 
@@ -523,15 +524,15 @@ varying vec2 vQ;
 varying vec4 vCol;
 void main() {
   vec4 mv = modelViewMatrix * vec4(iPos, 1.0);
-  float baseS = iSize * uWorldScale * 2.8;
-  float minS = max(0.0015, -mv.z * 0.0038);
+  float baseS = iSize * uWorldScale * 3.1;
+  float minS = max(0.0016, -mv.z * 0.0038);
   float sz = max(baseS, minS);
   float dim = clamp(baseS / sz, 0.45, 1.0);
   vec3 vv = (modelViewMatrix * vec4(iVel, 0.0)).xyz;
   float sp = length(vv.xy);
   vec2 dir = sp > 1e-4 ? vv.xy / sp : vec2(0.0, 1.0);
   vec2 perp = vec2(dir.y, -dir.x);
-  float len = sz + sp * uStreak * 2.6;
+  float len = sz + sp * uStreak * 3.8;
   mv.xy += dir * position.y * len + perp * position.x * sz;
   vQ = position.xy * 2.0;
   vCol = iCol * vec4(vec3(dim), 1.0);
@@ -542,10 +543,13 @@ const TABLETOP_GLOW_FS = /* glsl */`
 varying vec2 vQ;
 varying vec4 vCol;
 void main() {
-  float r = length(vQ);
-  if (r > 1.0) discard;
-  float a = pow(1.0 - r, 1.5);
-  gl_FragColor = vec4(vCol.rgb * a * vCol.a, 1.0);
+  float r2 = dot(vQ, vQ);
+  if (r2 > 1.0) discard;
+  float r = sqrt(r2);
+  float core = exp(-r2 * 4.8);
+  float inv = 1.0 - r;
+  float a = core + inv * inv * 0.55;
+  gl_FragColor = vec4(vCol.rgb * (1.0 + 0.75 * core) * a * vCol.a, 1.0);
 }`;
 
 function rrect(ctx, x, y, w, h, r) {
@@ -924,9 +928,13 @@ export function createTabletop({
         .replace('#include <emissivemap_fragment>', /* glsl */`
           #include <emissivemap_fragment>
           if (baked.a > 0.002) {
-            float pulse = 0.85 + 0.15 * sin(uTime * 1.3 + vW.x * 0.013 + vW.z * 0.007);
-            float em = baked.a * 4.6 * pulse;
-            totalEmissiveRadiance += mix(vec3(1.0, 0.14, 0.02), vec3(1.0, 0.48, 0.12), clamp(em * 0.35, 0.0, 1.0)) * em;
+            float pulse = 0.86 + 0.14 * sin(uTime * 1.4 + vW.x * 0.013 + vW.z * 0.007);
+            float nFlow = texture2D(tNoise, vW.xz / 95.0 - vec2(uTime * 0.012, uTime * 0.006)).r;
+            float fissure = 0.32 + 1.15 * smoothstep(0.36, 0.80, 1.0 - abs(2.0 * nFlow - 1.0));
+            float em = baked.a * 3.2 * pulse * fissure;
+            vec3 lCol = mix(vec3(0.88, 0.06, 0.008), vec3(1.0, 0.30, 0.02), clamp(baked.a * 1.5, 0.0, 1.0));
+            lCol = mix(lCol, vec3(1.0, 0.74, 0.22), smoothstep(0.68, 0.98, baked.a));
+            totalEmissiveRadiance += lCol * em;
           }
           if (uCraterGlow > 0.005) {
             vec2 cd = vW.xz - uDomePos;
@@ -939,7 +947,7 @@ export function createTabletop({
           normal = normalize((viewMatrix * vec4(normalize(uTabletopNMat * gNW), 0.0)).xyz);
         `);
     };
-    terrainMat.customProgramCacheKey = () => 'tabletop-fast-terrain-v3';
+    terrainMat.customProgramCacheKey = () => 'tabletop-fast-terrain-v4';
 
     const terrain = new THREE.Mesh(terrainGeom, terrainMat);
     terrain.frustumCulled = false;
@@ -1277,8 +1285,8 @@ export function createTabletop({
       uSunCol: { value: new THREE.Color(1.0, 0.93, 0.82).multiplyScalar(1.45) },
       uSky: { value: new THREE.Color(0.36, 0.40, 0.46) },
       uBounce: { value: new THREE.Color(0.14, 0.12, 0.10) },
-      uPuffScale: { value: 1.16 },
-      uSmokeBoost: { value: 1.48 },
+      uPuffScale: { value: 1.24 },
+      uSmokeBoost: { value: 1.62 },
       uWorldScale: { value: baseScale },
     };
 
@@ -1648,7 +1656,7 @@ export function createTabletop({
   let lastBakeAt = 0;
   let lastSmokeSeq = -1;
   let lastGlowSeq = -1;
-  const smokeUploadOpts = { maxCount: 460, cx, cz, halfSpan: span * 0.56, skipFallout: true };
+  const smokeUploadOpts = { maxCount: 760, cx, cz, halfSpan: span * 0.56, skipFallout: true };
   let lastLight = '';
   let lastDockKey = '';
   let lastDockDraw = -Infinity;
@@ -3170,7 +3178,7 @@ export function createTabletop({
         lastSmokeSeq = seq;
         _lastSmokeFwd.copy(_localFwd);
         const thinFactor = smoke.upload(tabletopEU.uCamPosLocal.value, _localFwd, smokeUploadOpts) || 1;
-        tabletopEU.uSmokeBoost.value = Math.min(1.88, 1.38 + 0.16 * Math.max(0, thinFactor - 1));
+        tabletopEU.uSmokeBoost.value = Math.min(2.05, 1.52 + 0.18 * Math.max(0, thinFactor - 1));
       }
       if (lastGlowSeq !== seq) {
         lastGlowSeq = seq;
