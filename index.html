@@ -986,12 +986,6 @@ for (let L = 0; L < NL; L++) {
   const skirt = new THREE.Mesh(g, m); skirt.frustumCulled = false; scene.add(skirt);
 }
 
-// Seamless distant Ionian Sea horizon skirt (strictly east of the Sicilian coast so it never pokes behind inland peaks)
-const seaHorizonMat = new THREE.MeshStandardMaterial({ color: 0x0b2546, roughness: 0.14, metalness: 0.05, envMapIntensity: 0.65 });
-const seaHorizon = new THREE.Mesh(new THREE.PlaneGeometry(180000, 240000).rotateX(-Math.PI / 2), seaHorizonMat);
-seaHorizon.position.set(HALF + 86000, -3.5, 0);
-scene.add(seaHorizon);
-
 // Terrain elevation wireframe overlay (real Copernicus GLO-30 DEM)
 const GS = 8, GN = Math.floor((ND - 1) / GS) + 1;
 const ghostGeom = new THREE.PlaneGeometry(SIZE, SIZE, GN - 1, GN - 1).rotateX(-Math.PI / 2);
@@ -1515,7 +1509,6 @@ function setLight(m) {
   medSkyUniforms.uGlowAmt.value = LIGHT.glowAmt;
   medSkyUniforms.uStars.value = LIGHT.stars;
   U.uNightBounce.value = LIGHT.bounce;
-  seaHorizonMat.color.set(LIGHT.seaCol);
   sun.color.set(LIGHT.col); hemi.color.set(LIGHT.hs); hemi.groundColor.set(LIGHT.hg); hemi.intensity = LIGHT.hemi;
   renderer.toneMappingExposure = LIGHT.exp;
   fogClear.set(LIGHT.fog); fogPaleo.set(LIGHT.fogP); fogAsh.set(LIGHT.ash);
