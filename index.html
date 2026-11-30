@@ -31,7 +31,7 @@
 }
 *, *::before, *::after { box-sizing: border-box; }
 html, body { height: 100%; margin: 0; }
-body { background: var(--night); color: var(--ink); font-family: var(--f-ui); overflow: hidden; -webkit-font-smoothing: antialiased; }
+body { background: var(--night); color: var(--ink); font-family: var(--f-ui); overflow: hidden; -webkit-font-smoothing: antialiased; user-select: none; -webkit-user-select: none; }
 #stage { position: fixed; inset: 0; }
 #stage canvas { display: block; width: 100%; height: 100%; }
 button { font: inherit; color: inherit; cursor: pointer; }
@@ -45,7 +45,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 
 /* ---- title ---- */
 .title {
-  position: fixed; top: calc(16px + env(safe-area-inset-top, 0px)); left: 16px;
+  position: fixed; top: calc(16px + env(safe-area-inset-top, 0px)); left: 16px; z-index: 3;
   width: max-content; max-width: min(380px, calc(100% - 128px));
   padding: 14px 18px 12px; border-radius: 16px;
 }
@@ -61,7 +61,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 
 /* ---- time column ---- */
 .strata {
-  position: fixed; right: 16px; top: 50%; transform: translateY(-50%);
+  position: fixed; right: 16px; top: 50%; transform: translateY(-50%); z-index: 3;
   display: grid; grid-template-columns: auto 16px 54px; grid-template-rows: auto auto; row-gap: 14px;
   padding: 16px 4px 12px 12px; border-radius: 18px;
 }
@@ -103,7 +103,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 
 /* ---- dock ---- */
 .dock {
-  position: fixed; left: 50%; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%);
+  position: fixed; left: 50%; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); z-index: 3;
   display: flex; align-items: center; gap: 4px; padding: 5px; border-radius: 999px; max-width: calc(100% - 32px);
 }
 .dock > button, .modes button {
@@ -163,15 +163,15 @@ button.item:hover, button.row:hover { background: var(--hover); }
 }
 body.show-coords .coords { display: block; }
 .credit {
-  position: fixed; left: 16px; bottom: calc(20px + env(safe-area-inset-bottom, 0px)); margin: 0;
+  position: fixed; left: 16px; bottom: calc(20px + env(safe-area-inset-bottom, 0px)); margin: 0; z-index: 2;
   max-width: min(300px, calc(50% - 260px)); font-size: 10.5px; line-height: 1.45; color: var(--ink-2);
   text-shadow: 0 1px 2px rgba(0,0,0,.9);
 }
 .credit button { padding: 0; border: 0; background: none; color: var(--ink); text-decoration: underline; text-underline-offset: 2px; }
 
 /* ---- sheets ---- */
-.modal { position: fixed; inset: 0; z-index: 6; display: grid; place-items: center; padding: 16px; background: rgba(6, 8, 9, .5); }
-.sheet { width: min(720px, 100%); max-height: calc(100% - 16px); overflow: auto; padding: 22px 24px 24px; border-radius: 20px; background: var(--glass-hi); animation: pop .25s var(--ease); }
+.modal { position: fixed; inset: 0; z-index: 6; display: grid; place-items: center; padding: 16px; background: rgba(6, 8, 9, .55); }
+.sheet { width: min(720px, 100%); max-height: calc(100% - 16px); overflow: auto; padding: 22px 24px 24px; border-radius: 20px; background: var(--glass-hi); animation: pop .25s var(--ease); user-select: text; -webkit-user-select: text; }
 .sheet.narrow { width: min(540px, 100%); }
 @keyframes pop { from { opacity: 0; transform: scale(.97); } }
 .sheet-head { display: flex; justify-content: space-between; align-items: center; gap: 16px; }
@@ -188,14 +188,14 @@ kbd { display: inline-block; min-width: 1.5em; padding: 1px 5px; margin: 0 2px 2
 
 /* ---- map labels ---- */
 .label {
-  position: fixed; left: 0; top: 0; pointer-events: none; white-space: nowrap; opacity: 0; transition: opacity .3s;
+  position: fixed; left: 0; top: 0; z-index: 1; pointer-events: none; white-space: nowrap; opacity: 0; transition: opacity .25s;
   display: grid; justify-items: center; gap: 5px;
   font-size: 12.5px; font-weight: 600; letter-spacing: .02em; color: var(--ink);
-  text-shadow: 0 1px 2px rgba(0,0,0,.85), 0 0 10px rgba(0,0,0,.5);
+  text-shadow: 0 1px 3px rgba(0,0,0,.95), 0 0 10px rgba(0,0,0,.68);
 }
-.label::after { content: ""; width: 5px; height: 5px; border: 1.5px solid var(--ink); border-radius: 50%; box-shadow: 0 0 4px rgba(0,0,0,.7); }
-.label.town { font-size: 10.5px; font-weight: 500; letter-spacing: .1em; text-transform: uppercase; color: var(--ink-2); }
-.label.water { font: italic 400 17px/1 var(--f-display); letter-spacing: .03em; color: var(--lake); }
+.label::after { content: ""; width: 5px; height: 5px; border: 1.5px solid var(--ink); border-radius: 50%; box-shadow: 0 0 4px rgba(0,0,0,.8); }
+.label.town { font-size: 10.5px; font-weight: 500; letter-spacing: .1em; text-transform: uppercase; color: rgba(243, 241, 234, .88); }
+.label.water { font: italic 500 17.5px/1 var(--f-display); letter-spacing: .03em; color: #bfe8ff; text-shadow: 0 1px 4px rgba(0,0,0,.96), 0 0 12px rgba(4,16,30,.9); }
 .label.water::after, .label.town::after { display: none; }
 body:not(.show-labels) .label { display: none; }
 
@@ -343,11 +343,10 @@ body:not(.show-labels) .label { display: none; }
 </script>
 <script type="module">
 import * as THREE from 'three';
-import { createTabletop } from './quest-tabletop.mjs?v=20261121etna4';
-import { eruptionClock, paroxysmEvolution, summitHeight, SUMMIT_GLSL, createEruption } from './eruption-model.mjs?v=20261121etna4';
+import { createTabletop } from './quest-tabletop.mjs?v=20261130etna6';
+import { eruptionClock, paroxysmEvolution, summitHeight, SUMMIT_GLSL, createEruption } from './eruption-model.mjs?v=20261130etna5';
 import { clipmapCenter } from './terrain-lod.mjs';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { Sky } from 'three/addons/objects/Sky.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
@@ -495,20 +494,79 @@ controls.target.set(CX + 1600, 2100, CZ + 400);
 controls.enableDamping = true; controls.maxPolarAngle = 1.53; controls.minDistance = 40; controls.maxDistance = 85000; controls.zoomSpeed = 1.4;
 controls.update();
 
-const sky = new Sky(); sky.scale.setScalar(300000); scene.add(sky);
+// Rich Sicilian Mediterranean atmospheric sky dome:
+//  - Day: deep azure Mediterranean zenith -> clear cerulean mid-sky -> warm sunlit coastal horizon
+//  - Dusk: Sicilian golden-amber horizon -> violet twilight zenith + early stars
+//  - Night: crisp deep midnight Mediterranean sky with multi-brightness twinkling stars
 const sunDir = new THREE.Vector3().setFromSphericalCoords(1, THREE.MathUtils.degToRad(90 - 30), THREE.MathUtils.degToRad(220));
-Object.assign(sky.material.uniforms.sunPosition, { value: sunDir.clone() });
-sky.material.uniforms.turbidity.value = 3.5; sky.material.uniforms.rayleigh.value = 1.6;
-sky.material.uniforms.mieCoefficient.value = 0.003; sky.material.uniforms.mieDirectionalG.value = 0.8;
+const medSkyUniforms = {
+  uSunDir: { value: sunDir.clone() },
+  uZenith: { value: new THREE.Color(0x1f5ea8) },
+  uMid: { value: new THREE.Color(0x5d9ad6) },
+  uHorizon: { value: new THREE.Color(0xcde2f4) },
+  uSunGlow: { value: new THREE.Color(0xfff1d6) },
+  uGlowPow: { value: 18.0 },
+  uGlowAmt: { value: 0.55 },
+  uStars: { value: 0.0 },
+};
+const MED_SKY_VS = /* glsl */`
+  varying vec3 vDir;
+  void main() { vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }
+`;
+const MED_SKY_FS = /* glsl */`
+  uniform vec3 uSunDir, uZenith, uMid, uHorizon, uSunGlow;
+  uniform float uGlowPow, uGlowAmt, uStars;
+  varying vec3 vDir;
+  float h31(vec3 p) {
+    p = fract(p * vec3(443.897, 441.423, 437.195));
+    p += dot(p, p.yzx + 19.19);
+    return fract((p.x + p.y) * p.z);
+  }
+  void main() {
+    vec3 d = normalize(vDir);
+    float h = clamp(d.y, 0.0, 1.0);
+    vec3 col = mix(uHorizon, uMid, smoothstep(0.0, 0.28, h));
+    col = mix(col, uZenith, pow(smoothstep(0.14, 0.92, h), 0.72));
+    float mu = max(dot(d, normalize(uSunDir)), 0.0);
+    col += uSunGlow * pow(mu, uGlowPow) * uGlowAmt;
+    col += uSunGlow * pow(mu, 220.0) * (uGlowAmt * 0.9);
+    if (uStars > 0.01 && h > 0.02) {
+      float az = atan(d.z, d.x), el = asin(clamp(d.y, -1.0, 1.0));
+      vec2 sg = vec2(az * 135.0 * max(0.25, cos(el)), el * 135.0);
+      vec2 id = floor(sg), f = fract(sg) - 0.5;
+      float r1 = h31(vec3(id, 2.3));
+      if (r1 > 0.935) {
+        vec2 off = vec2(h31(vec3(id, 4.1)) - 0.5, h31(vec3(id, 7.3)) - 0.5) * 0.65;
+        float dd = length(f - off);
+        float bright = pow((r1 - 0.935) / 0.065, 1.6);
+        float dotS = smoothstep(0.18 + 0.10 * bright, 0.02, dd);
+        vec3 sTint = mix(vec3(1.0, 0.90, 0.78), vec3(0.76, 0.88, 1.0), h31(vec3(id, 11.7)));
+        col += sTint * dotS * (0.45 + 1.45 * bright) * smoothstep(0.02, 0.22, h) * uStars;
+      }
+    }
+    gl_FragColor = vec4(col, 1.0);
+  }
+`;
+const medSkyMat = new THREE.ShaderMaterial({
+  uniforms: medSkyUniforms,
+  vertexShader: MED_SKY_VS,
+  fragmentShader: MED_SKY_FS,
+  side: THREE.BackSide,
+  depthWrite: false,
+  fog: false,
+});
+const sky = new THREE.Mesh(new THREE.SphereGeometry(140000, 48, 24), medSkyMat);
+sky.frustumCulled = false;
+scene.add(sky);
 const pmrem = new THREE.PMREMGenerator(renderer);
-const envScene = new THREE.Scene(); { const s2 = new Sky(); s2.scale.setScalar(1000); s2.material = sky.material; envScene.add(s2); }
+const envScene = new THREE.Scene(); { const s2 = new THREE.Mesh(new THREE.SphereGeometry(1000, 24, 16), medSkyMat); envScene.add(s2); }
 let envRT = pmrem.fromScene(envScene); scene.environment = envRT.texture;
 const sun = new THREE.DirectionalLight(0xfff0d8, 4.4);
 sun.castShadow = true; sun.shadow.mapSize.set(SMALL ? 2048 : 4096, SMALL ? 2048 : 4096);
 sun.shadow.bias = -0.0004; sun.shadow.normalBias = 1.5;
 scene.add(sun, sun.target);
 const hemi = new THREE.HemisphereLight(0xcfe0f0, 0x51462f, 0.8); scene.add(hemi);
-scene.fog = new THREE.FogExp2(0xbfcbd3, 0.000016);
+scene.fog = new THREE.FogExp2(0xbad0e2, 0.000012);
 
 // ---------- 1 m summit layer, streamed in 512 m tiles into a 2 km wrap-around window ----------
 const H1 = META.hi1 && !SMALL ? META.hi1 : null;
@@ -559,11 +617,18 @@ const U = {
   uParoxState: { value: new THREE.Vector3(1, 0.9, 0.4) },
   uCraters: { value: SUM.craters.slice(0, 4).map(c => new THREE.Vector4(c.x, c.z, c.r, c.h)) },
   uBase: { value: -20 },
+  uIsBake: { value: 0.0 },
+  uNightBounce: { value: 0.18 },
+  uSkyZenith: medSkyUniforms.uZenith,
+  uSkyHorizon: medSkyUniforms.uHorizon,
+  uSkySunGlow: medSkyUniforms.uSunGlow,
+  uSunDirW: { value: sunDir },
 };
 const COMMON = /* glsl */`
 uniform sampler2D tD, tAux, tNoise, tSat;
-uniform float uND, uSize, uExag, uHot, uTime, uBase;
+uniform float uND, uSize, uExag, uHot, uTime, uBase, uIsBake, uNightBounce;
 uniform vec2 uCenter;
+uniform vec3 uSkyZenith, uSkyHorizon, uSkySunGlow, uSunDirW;
 uniform vec4 uCraters[4];
 uniform sampler2D tDep, tFallout; uniform vec2 uDepXZ, uFallXZ; uniform float uDepS, uDepOn, uFallS;
 float hash12(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
@@ -690,15 +755,47 @@ const FRAG_COLOR = /* glsl */`
     col = mix(col, lin(vec3(0.18, 0.17, 0.165)) * (0.84 + 0.24 * n4), min(0.76, dust * 1.45));
   }
 
-  // Deep azure Ionian Sea coastline shading (h <= 1.5 m)
-  float seaW = smoothstep(1.8, 0.3, h);
+  // Physical optical Ionian Sea coastline shading (h <= 1.8 m):
+  // Rotated dual-octave animated Mediterranean swells, Schlick Fresnel sky reflection,
+  // turquoise shallow Sicilian coastal shelf, soft surf foam, and crisp clamped sun glint!
+  float seaW = smoothstep(2.0, 0.25, h);
   if (seaW > 0.001) {
-    float wv = texture(tNoise, vW.xz / 180.0 + vec2(uTime * 0.004, -uTime * 0.003)).r;
-    vec3 seaCol = mix(lin(vec3(0.04, 0.13, 0.25)), lin(vec3(0.08, 0.23, 0.36)), smoothstep(0.15, 0.85, wv) * 0.55 + smoothstep(0.2, 1.5, h) * 0.45);
-    float surf = smoothstep(0.3, 1.1, h) * smoothstep(1.8, 0.9, h) * (0.4 + 0.6 * n4);
-    seaCol = mix(seaCol, lin(vec3(0.62, 0.72, 0.78)), surf * 0.45);
-    col = mix(col, seaCol, seaW);
-    gNW = normalize(mix(gNW, vec3(0.0, 1.0, 0.0), seaW));
+    const mat2 rotW = mat2(0.7986, -0.6018, 0.6018, 0.7986);
+    vec2 adv1 = vec2(uTime * 0.016, -uTime * 0.011);
+    vec2 adv2 = vec2(-uTime * 0.012, uTime * 0.019);
+    vec2 uv1 = vW.xz / 290.0 + adv1;
+    vec2 uv2 = (rotW * vW.xz) / 113.0 + adv2;
+    float w1 = texture(tNoise, uv1).r;
+    float w2 = texture(tNoise, uv2).r;
+    vec2 g1 = vec2(texture(tNoise, uv1 + vec2(0.03, 0.0)).r - w1, texture(tNoise, uv1 + vec2(0.0, 0.03)).r - w1);
+    vec2 g2 = vec2(texture(tNoise, uv2 + vec2(0.045, 0.0)).r - w2, texture(tNoise, uv2 + vec2(0.0, 0.045)).r - w2);
+    vec2 g2w = vec2(0.7986 * g2.x + 0.6018 * g2.y, -0.6018 * g2.x + 0.7986 * g2.y);
+    vec3 seaN = normalize(vec3(-(g1.x * 0.55 + g2w.x * 0.45) * 0.34, 1.0, -(g1.y * 0.55 + g2w.y * 0.45) * 0.34));
+
+    float shallow = smoothstep(0.15, 1.65, h);
+    vec3 deepMed = lin(vec3(0.025, 0.115, 0.235));
+    vec3 shoreMed = lin(vec3(0.065, 0.255, 0.345));
+    vec3 seaBody = mix(deepMed, shoreMed, shallow * 0.78 + smoothstep(0.25, 0.80, w1) * 0.18);
+    float surf = smoothstep(0.28, 1.05, h) * smoothstep(1.95, 1.0, h) * smoothstep(0.32, 0.76, w1 * 0.55 + w2 * 0.45);
+    seaBody = mix(seaBody, lin(vec3(0.82, 0.89, 0.94)), surf * 0.62);
+
+    vec3 wPos = vec3(vW.x, vW.y * uExag, vW.z);
+    vec3 V = uIsBake > 0.5 ? vec3(0.0, 0.90, 0.44) : normalize(cameraPosition - wPos);
+    float ndv = clamp(dot(seaN, V), 0.0, 1.0);
+    float fresnel = clamp(0.04 + 0.96 * pow(1.0 - ndv, 4.0), 0.04, 0.90);
+    vec3 R = reflect(-V, seaN);
+    vec3 skyRefl = mix(uSkyHorizon, uSkyZenith, pow(clamp(R.y, 0.0, 1.0), 0.55));
+    float rSun = max(dot(R, normalize(uSunDirW)), 0.0);
+    skyRefl += uSkySunGlow * pow(rSun, 18.0) * 0.40;
+
+    vec3 H = normalize(V + normalize(uSunDirW));
+    float spec = pow(max(dot(seaN, H), 0.0), 140.0) * (1.0 - uIsBake);
+    vec3 sunGlint = min(uSkySunGlow * spec * 1.25, vec3(1.65));
+    vec3 bakedSea = mix(seaBody * 1.15, skyRefl * 0.78, 0.24);
+    col = mix(col, uIsBake > 0.5 ? bakedSea : seaBody * (1.0 - fresnel * 0.58), seaW);
+    gWaterSpec = min(skyRefl * fresnel * 0.58 * (1.0 - surf * 0.7) + sunGlint, vec3(2.4)) * seaW * (1.0 - uIsBake);
+    gNW = normalize(mix(gNW, seaN, seaW));
+    gSeaMask = seaW * (1.0 - surf * 0.6);
   }
 #endif
   diffuseColor.rgb = col;
@@ -706,45 +803,71 @@ const FRAG_COLOR = /* glsl */`
 const FRAG_EMIS = /* glsl */`
 #ifndef SKIRT
   {
+    totalEmissiveRadiance += gWaterSpec;
     float pulse = 0.82 + 0.18 * sin(uTime * 1.6 + vW.x * 0.011 + vW.z * 0.009);
-    // Incandescent vents in the 4 summit craters (strongest at SE Crater + Voragine during paroxysm)
+    const mat2 rotL = mat2(0.8192, -0.5736, 0.5736, 0.8192);
+    // Incandescent vents in the 4 summit craters (smooth thermal falloff + dual-octave organic molten crust)
     if (uHot > 0.01) {
       float ventGlow = 0.0;
       for (int k = 0; k < 4; k++) {
         vec4 cr = uCraters[k];
         float d = length(vW.xz - cr.xy);
         float w = (k == 3 ? 1.35 : k == 0 ? 0.85 : 0.45);
-        float core = smoothstep(cr.z * 1.15, cr.z * 0.18, d);
+        float core = pow(smoothstep(cr.z * 1.18, cr.z * 0.14, d), 1.65);
         ventGlow = max(ventGlow, core * w);
       }
-      if (ventGlow > 0.01) {
-        vec3 vb = voro(vW.xz / 16.0);
-        float fissure = 0.35 + 0.65 * (1.0 - smoothstep(0.0, 0.26, vb.y));
+      if (ventGlow > 0.008) {
+        vec2 warp = vec2(texture(tNoise, vW.xz / 75.0).r - 0.5, texture(tNoise, vW.xz / 75.0 + 0.37).r - 0.5) * 14.0;
+        vec3 vb1 = voro((vW.xz + warp) / 18.0 - vec2(uTime * 0.01, uTime * 0.006));
+        vec3 vb2 = voro((rotL * (vW.xz - warp * 0.7)) / 31.0 + vec2(0.0, -uTime * 0.008));
+        float fis1 = 1.0 - smoothstep(0.0, 0.24, vb1.y);
+        float fis2 = 1.0 - smoothstep(0.0, 0.28, vb2.y);
+        float fissure = 0.30 + 0.70 * max(fis1, fis2 * 0.72);
         float gVal = uHot * ventGlow * fissure * pulse;
-        totalEmissiveRadiance += mix(vec3(1.0, 0.16, 0.02), vec3(1.0, 0.58, 0.14), clamp(gVal * 0.7, 0.0, 1.0)) * gVal * 3.8;
+        totalEmissiveRadiance += mix(vec3(1.0, 0.16, 0.02), vec3(1.0, 0.58, 0.14), clamp(gVal * 0.7, 0.0, 1.0)) * gVal * 3.4;
+      }
+      // Warm volcanic firelight bounce onto surrounding summit craters & upper Valle del Bove slopes (dramatic at Dusk & Night!)
+      if (uNightBounce > 0.02) {
+        vec2 toVent = uVentPos - vW.xz;
+        float distV = length(toVent);
+        float att = exp(-distV / 2200.0) * smoothstep(6800.0, 600.0, distV);
+        vec3 lightDir = normalize(vec3(toVent.x, max(350.0, 850.0 - distV * 0.12), toVent.y));
+        float facing = clamp(dot(gNW, lightDir) * 0.75 + 0.25, 0.0, 1.0);
+        totalEmissiveRadiance += vec3(1.0, 0.28, 0.04) * uHot * uNightBounce * att * facing * (0.65 + 0.35 * pulse) * 0.58;
       }
     }
-    // Molten orange-red basaltic lava channels cascading into the Valle del Bove
+    // Molten orange-red basaltic lava channels cascading into the Valle del Bove (organic warped dual-octave crust + warm wall bounce!)
     vec2 duv = (vW.xz - uDepXZ) / uDepS;
     if (uDepOn > 0.5 && duv.x > 0.0 && duv.y > 0.0 && duv.x < 1.0 && duv.y < 1.0) {
       vec2 dep = texture(tDep, duv).rg;
       if (dep.r > 0.008 && dep.g > 0.02) {
         vec2 flowDrift = vec2(uTime * 0.015, uTime * 0.008);
-        vec3 plate = voro(vW.xz / 32.0 - flowDrift);
-        vec3 fineV = voro(vW.xz / 10.5 - flowDrift * 2.0);
-        float plateCrack = 1.0 - smoothstep(0.0, 0.17, plate.y);
-        float fineCrack = 1.0 - smoothstep(0.0, 0.20, fineV.y);
-        float crustBreak = max(plateCrack, fineCrack * 0.80);
+        vec2 warpL = vec2(texture(tNoise, vW.xz / 65.0 - flowDrift * 0.4).r - 0.5, texture(tNoise, vW.xz / 65.0 + 0.41).r - 0.5) * 16.0;
+        vec3 plate = voro((vW.xz + warpL) / 36.0 - flowDrift);
+        vec3 fineV = voro((rotL * (vW.xz - warpL * 0.6)) / 13.5 - flowDrift * 1.8);
+        float plateCrack = 1.0 - smoothstep(0.0, 0.18, plate.y);
+        float fineCrack = 1.0 - smoothstep(0.0, 0.22, fineV.y);
+        float crustBreak = max(plateCrack, fineCrack * 0.78);
         float coreFlow = smoothstep(0.014, 0.12, dep.r);
         float openChannel = smoothstep(0.42, 0.86, dep.g);
         float heat = dep.g * dep.g;
-        float glowL = coreFlow * heat * (0.12 + 0.55 * openChannel + 1.55 * crustBreak) * pulse;
+        float glowL = coreFlow * heat * (0.14 + 0.52 * openChannel + 1.48 * crustBreak) * pulse;
         vec3 lowCol = vec3(0.85, 0.05, 0.005);
         vec3 midCol = vec3(1.0, 0.26, 0.015);
         vec3 hotCol = vec3(1.0, 0.72, 0.18);
         vec3 lavaCol = mix(lowCol, midCol, smoothstep(0.08, 0.62, dep.g));
         lavaCol = mix(lavaCol, hotCol, smoothstep(0.74, 0.98, dep.g) * (0.35 + 0.65 * crustBreak));
-        totalEmissiveRadiance += lavaCol * glowL * 2.35;
+        totalEmissiveRadiance += lavaCol * glowL * 2.25;
+      } else if (uNightBounce > 0.05) {
+        // Soft warm firelight halo cast onto dark Valle del Bove lava levees & valley walls adjacent to molten rivers
+        float o = 95.0 / uDepS;
+        float nHeat = max(
+          max(texture(tDep, clamp(duv + vec2(o, 0.0), 0.0, 1.0)).g, texture(tDep, clamp(duv - vec2(o, 0.0), 0.0, 1.0)).g),
+          max(texture(tDep, clamp(duv + vec2(0.0, o), 0.0, 1.0)).g, texture(tDep, clamp(duv - vec2(0.0, o), 0.0, 1.0)).g)
+        );
+        if (nHeat > 0.15) {
+          totalEmissiveRadiance += vec3(0.95, 0.24, 0.03) * (nHeat * nHeat) * uNightBounce * 0.22 * pulse;
+        }
       }
     }
   }
@@ -761,11 +884,15 @@ function patchTerrain(sh, kind) {      // kind: 'level' | 'skirt'
   sh.vertexShader = COMMON + VARY + LEVEL_UNI + (kind === 'skirt' ? 'attribute float aTop;\n' : '') + sh.vertexShader
     .replace('#include <beginnormal_vertex>', body + (kind === 'level' ? LEVEL_NORMAL : ''))
     .replace('#include <begin_vertex>', 'vec3 transformed = vec3(vW.x, vW.y * uExag, vW.z);');
-  sh.fragmentShader = COMMON + VARY + LEVEL_UNI + 'vec3 gNW = vec3(0.0, 1.0, 0.0); float gAO = 1.0, gRock = 0.0, gScree = 0.0;\n' + sh.fragmentShader
+  sh.fragmentShader = COMMON + VARY + LEVEL_UNI + 'vec3 gNW = vec3(0.0, 1.0, 0.0); float gAO = 1.0, gRock = 0.0, gScree = 0.0, gSeaMask = 0.0; vec3 gWaterSpec = vec3(0.0);\n' + sh.fragmentShader
     .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
       if (vW.x > uInner.x && vW.z > uInner.y && vW.x < uInner.z && vW.z < uInner.w) discard;`)
     .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n' + FRAG_NORMAL)
     .replace('#include <color_fragment>', '#include <color_fragment>\n' + FRAG_COLOR)
+    .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+      #ifndef SKIRT
+        roughnessFactor = mix(roughnessFactor, 0.08, gSeaMask);
+      #endif`)
     .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + FRAG_EMIS);
 }
 function patchDepth(sh) {
@@ -814,6 +941,12 @@ for (let L = 0; L < NL; L++) {
   m.onBeforeCompile = sh => patchTerrain(sh, 'skirt'); m.customProgramCacheKey = () => 'skirt';
   const skirt = new THREE.Mesh(g, m); skirt.frustumCulled = false; scene.add(skirt);
 }
+
+// Seamless distant Ionian Sea horizon skirt (strictly east of the Sicilian coast so it never pokes behind inland peaks)
+const seaHorizonMat = new THREE.MeshStandardMaterial({ color: 0x0b2546, roughness: 0.14, metalness: 0.05, envMapIntensity: 0.65 });
+const seaHorizon = new THREE.Mesh(new THREE.PlaneGeometry(180000, 240000).rotateX(-Math.PI / 2), seaHorizonMat);
+seaHorizon.position.set(HALF + 86000, -3.5, 0);
+scene.add(seaHorizon);
 
 // Terrain elevation wireframe overlay (real Copernicus GLO-30 DEM)
 const GS = 8, GN = Math.floor((ND - 1) / GS) + 1;
@@ -1287,9 +1420,9 @@ for (const [id, v] of Object.entries(exBtns)) $(id).addEventListener('click', ()
 // day / dusk / night: incandescence on a lava dome is mostly seen after dark
 const deg = THREE.MathUtils.degToRad;
 const LIGHT_MODES = {
-  day:   { el: 30, az: 220, skyEl: 30, col: 0xfff0d8, I: 4.4, hemi: 0.8, hs: 0xcfe0f0, hg: 0x51462f, exp: 0.62, turb: 3.5, ray: 1.6, fog: 0xbfcbd3, fogP: 0xc9c7b8, ash: 0x77716a, fogD: 0.000016, sky: [0.33, 0.37, 0.43] },
-  dusk:  { el: 4, az: 250, skyEl: 2.5, col: 0xffa25a, I: 3.0, hemi: 0.42, hs: 0x9a8aa8, hg: 0x3a2c22, exp: 0.95, turb: 7, ray: 2.8, fog: 0xa08a84, fogP: 0x9c887c, ash: 0x564a44, fogD: 0.000018, sky: [0.25, 0.21, 0.25] },
-  night: { el: 40, az: 140, skyEl: -12, col: 0x9db4ff, I: 0.8, hemi: 0.14, hs: 0x3a4a70, hg: 0x0a0a10, exp: 1.8, turb: 2, ray: 0.5, fog: 0x141a27, fogP: 0x141a27, ash: 0x15130f, fogD: 0.00002, sky: [0.03, 0.04, 0.07] },
+  day:   { el: 30, az: 220, skyEl: 28, col: 0xfff0d8, I: 4.3, hemi: 0.85, hs: 0xbfe0fa, hg: 0x4f4632, exp: 0.68, fog: 0xb9d0e4, fogP: 0xc2d0dc, ash: 0x767474, fogD: 0.000011, sky: [0.34, 0.42, 0.54], zen: 0x1d5ca8, mid: 0x5c9ad6, hor: 0xcde2f4, glow: 0xfff2d8, glowPow: 18, glowAmt: 0.52, stars: 0.0, bounce: 0.14, seaCol: 0x0c2c52 },
+  dusk:  { el: 5,  az: 252, skyEl: 3,  col: 0xffa45b, I: 3.1, hemi: 0.44, hs: 0x8e7ca8, hg: 0x302420, exp: 0.96, fog: 0x6f5f6d, fogP: 0x6e5f68, ash: 0x4b4244, fogD: 0.000014, sky: [0.22, 0.19, 0.26], zen: 0x162448, mid: 0x5a476c, hor: 0xe07e46, glow: 0xffb86b, glowPow: 7.5, glowAmt: 0.88, stars: 0.30, bounce: 0.65, seaCol: 0x111f38 },
+  night: { el: 38, az: 140, skyEl: -14, col: 0x8ca8f4, I: 0.68, hemi: 0.14, hs: 0x263860, hg: 0x080a10, exp: 1.75, fog: 0x0b1120, fogP: 0x0b1120, ash: 0x111216, fogD: 0.000014, sky: [0.03, 0.04, 0.08], zen: 0x040814, mid: 0x081024, hor: 0x12203a, glow: 0x243658, glowPow: 12, glowAmt: 0.14, stars: 1.0, bounce: 1.25, seaCol: 0x060d1c },
 };
 let LIGHT = LIGHT_MODES.day, lightMode = 'day';
 function setLight(m) {
@@ -1297,8 +1430,16 @@ function setLight(m) {
   lightMode = m;
   LIGHT = LIGHT_MODES[m];
   sunDir.setFromSphericalCoords(1, deg(90 - LIGHT.el), deg(LIGHT.az));
-  sky.material.uniforms.sunPosition.value.setFromSphericalCoords(1, deg(90 - LIGHT.skyEl), deg(m === 'night' ? 255 : LIGHT.az));
-  sky.material.uniforms.turbidity.value = LIGHT.turb; sky.material.uniforms.rayleigh.value = LIGHT.ray;
+  medSkyUniforms.uSunDir.value.setFromSphericalCoords(1, deg(90 - LIGHT.skyEl), deg(m === 'night' ? 255 : LIGHT.az));
+  medSkyUniforms.uZenith.value.set(LIGHT.zen);
+  medSkyUniforms.uMid.value.set(LIGHT.mid);
+  medSkyUniforms.uHorizon.value.set(LIGHT.hor);
+  medSkyUniforms.uSunGlow.value.set(LIGHT.glow);
+  medSkyUniforms.uGlowPow.value = LIGHT.glowPow;
+  medSkyUniforms.uGlowAmt.value = LIGHT.glowAmt;
+  medSkyUniforms.uStars.value = LIGHT.stars;
+  U.uNightBounce.value = LIGHT.bounce;
+  seaHorizonMat.color.set(LIGHT.seaCol);
   sun.color.set(LIGHT.col); hemi.color.set(LIGHT.hs); hemi.groundColor.set(LIGHT.hg); hemi.intensity = LIGHT.hemi;
   renderer.toneMappingExposure = LIGHT.exp;
   fogClear.set(LIGHT.fog); fogPaleo.set(LIGHT.fogP); fogAsh.set(LIGHT.ash);
@@ -1523,7 +1664,7 @@ function updateCamera(dt) {
     updateFP(dt);
     ground = groundAt(camera.position.x, camera.position.z) * exag;
   }
-  camera.near = clamp((camera.position.y - ground) * 0.08, 0.25, 200); camera.far = 150000; camera.updateProjectionMatrix();
+  camera.near = clamp((camera.position.y - ground) * 0.08, 0.25, 200); camera.far = 360000; camera.updateProjectionMatrix();
   return ground;
 }
 
@@ -1551,13 +1692,13 @@ const VIEWS = {
   eruption: () => eruptionView(),
   vdb: () => { const h = groundAt(VDB.x, VDB.z) * exag; flyTo(V3(VDB.x + 7400, h + 2100, VDB.z + 2400), V3(VDB.x - 800, h + 300, VDB.z - 200)); },
   ashfall: () => {
-    goTo(0.88);
+    goTo(0.84);
     const wind = ERUPTION_GEOMETRY.wind, n = Math.hypot(wind.x, wind.z);
-    const x = VENT.x + (wind.x / n) * 9000, z = VENT.z + (wind.z / n) * 9000;
-    flyTo(V3(x + 7500, 6800 * exag, z + 9500), V3(x, 800 * exag, z));
+    const x = VENT.x + (wind.x / n) * 8500, z = VENT.z + (wind.z / n) * 8500;
+    flyTo(V3(x + 9500, 6200 * exag, z + 11500), V3(x - 2500, 1200 * exag, z - 1200));
   },
   sapienza: () => { const L = META.labels.find(l => l.text.includes('Sapienza')) || { x: CX, z: CZ + 4000 }; const h = groundAt(L.x, L.z) * exag; flyTo(V3(L.x + 1600, h + 1100, L.z + 3200), V3(L.x, h, L.z)); },
-  coast: () => { const L = META.labels.find(l => l.kind === 'water') || { x: CX + 19000, z: CZ + 5000 }; flyTo(V3(L.x + 5500, 3200, L.z + 9000), V3(L.x - 5000, 250, L.z)); },
+  coast: () => { flyTo(V3(CX + 21500, 2100, CZ + 11500), V3(CX + 10500, 650, CZ + 1800)); },
   walk: () => { const x = VDB.x - 400, z = VDB.z + 3350; if (camMode !== 'orbit') setMode('orbit', true); fly = null; controls.target.set(x, groundAt(x, z) * exag, z); setMode('walk'); yaw = Math.atan2(-(VENT.x - x), -(VENT.z - z)); pitch = 0.08; },
 };
 for (const el of document.querySelectorAll('[data-view]')) el.addEventListener('click', () => VIEWS[el.dataset.view]());
@@ -1573,14 +1714,51 @@ const LABELS = META.labels.map(L => {
   return { ...L, el, lift };
 });
 const v3 = new THREE.Vector3();
+function isOccludedByTerrain(tx, ty, tz) {
+  const cx = camera.position.x, cy = camera.position.y, cz = camera.position.z;
+  const steps = 12;
+  for (let i = 1; i < steps; i++) {
+    const f = i / steps;
+    const x = cx + (tx - cx) * f, y = cy + (ty - cy) * f, z = cz + (tz - cz) * f;
+    if (Math.abs(x) < HALF && Math.abs(z) < HALF) {
+      if (heightAt(x, z) * exag > y + 85) return true;
+    }
+  }
+  return false;
+}
 function updateLabels() {
   const w = renderer.domElement.clientWidth, h = renderer.domElement.clientHeight;
-  for (const L of LABELS) {
-    const y = heightAt(L.x, L.z) * exag + L.lift;
+  const titleEl = document.querySelector('.title');
+  const strataEl = document.querySelector('.strata');
+  const titleRect = titleEl ? titleEl.getBoundingClientRect() : { right: 400, bottom: 132 };
+  const strataRect = strataEl ? strataEl.getBoundingClientRect() : { left: w - 110, top: h * 0.14, bottom: h * 0.88 };
+  const placed = [
+    { x0: 0, y0: 0, x1: titleRect.right + 14, y1: titleRect.bottom + 14 },
+    { x0: strataRect.left - 14, y0: strataRect.top - 10, x1: w, y1: strataRect.bottom + 10 },
+    { x0: w * 0.5 - 245, y0: h - 76, x1: w * 0.5 + 245, y1: h },
+  ];
+  const overlaps = (r) => placed.some(p => r.x0 < p.x1 && r.x1 > p.x0 && r.y0 < p.y1 && r.y1 > p.y0);
+
+  // Order peaks & water before towns so key landmarks win any screen-space tie
+  const prio = L => L.kind === 'peak' ? 3 : L.kind === 'water' ? 2 : L.kind === 'caldera' ? 1 : 0;
+  const ordered = [...LABELS].sort((a, b) => prio(b) - prio(a));
+  const eruptLift = S.hot > 0.35 ? 260 : 0;
+  for (const L of ordered) {
+    const extra = L.text.startsWith('SE Crater') ? eruptLift : L.text.startsWith('Voragine') ? eruptLift * 0.65 : 0;
+    const y = heightAt(L.x, L.z) * exag + (L.lift + extra) * exag;
     v3.set(L.x, y, L.z).project(camera);
-    const vis = v3.z < 1 && Math.abs(v3.x) < 1.05 && Math.abs(v3.y) < 1.05;
-    L.el.style.opacity = vis ? 1 : 0;
-    L.el.style.transform = `translate(${(v3.x * 0.5 + 0.5) * w}px, ${(-v3.y * 0.5 + 0.5) * h}px) translate(-50%, -100%)`;
+    const sx = (v3.x * 0.5 + 0.5) * w, sy = (-v3.y * 0.5 + 0.5) * h;
+    const lw = (L.el.offsetWidth || L.text.length * 7.2) * 0.5 + 8;
+    const lh = (L.el.offsetHeight || 22) + 6;
+    const rect = { x0: sx - lw, y0: sy - lh, x1: sx + lw, y1: sy + 4 };
+    const inView = v3.z < 1 && sx > lw + 6 && sx < w - lw - 6 && sy > lh + 6 && sy < h - 18;
+    if (inView && !overlaps(rect) && !isOccludedByTerrain(L.x, y, L.z)) {
+      placed.push(rect);
+      L.el.style.opacity = 1;
+      L.el.style.transform = `translate(${sx}px, ${sy}px) translate(-50%, -100%)`;
+    } else {
+      L.el.style.opacity = 0;
+    }
   }
 }
 
@@ -1653,7 +1831,7 @@ function renderEruption() {
   let wroteDep = false, wroteFall = false;
   const snapshot = eruption.sample(S.clock, fastEruptionSurface);
   for (const d of snapshot.smoke) {
-    const i = smoke.spawn(d.kind, d.x, d.y * exag, d.z, 0, 0, 0, 1, d.size, d.size, d.color, d.alpha, d.heat, d.gy ?? 0);
+    const i = smoke.spawn(d.kind, d.x, d.y * exag, d.z, 0, 0, 0, 1, d.size, d.size, d.color, d.alpha, d.heat, (d.gy ?? 0) * exag);
     smoke.age[i] = 0.25; smoke.size[i] = d.size; smoke.rot[i] = d.seed; smoke.vari[i] = Math.abs(Math.floor(d.seed * 17)) % 4;
     smoke.shade[i] = d.kind === 2 ? 0.72 : 1;
   }
@@ -1783,16 +1961,28 @@ function frame(now, xrFrame) {
     if (!xrThrottle) { apply(P); lastXrApplyAt = now; }
   }
 
+  // Always animate ocean swells, volcanic lava crust drift, and churning plume micro-billows even when paused!
+  U.uTime.value = now * 0.001;
+  EU.uTimeS.value = now * 0.001;
+
   // atmosphere
   fogCol.copy(fogClear);
   let fogD = LIGHT.fogD * 0.72, sunI = LIGHT.I;
-  if (['fountain', 'overflow', 'advance'].includes(S.phase)) { fogCol.lerp(fogAsh, 0.34); fogD *= 1.55; sunI *= 0.76; }
-  else if (['waning', 'cooling'].includes(S.phase)) { fogCol.lerp(fogAsh, 0.18); fogD *= 1.22; sunI *= 0.88; }
+  if (['fountain', 'overflow', 'advance'].includes(S.phase)) { fogCol.lerp(fogAsh, 0.28); fogD *= 1.45; sunI *= 0.80; }
+  else if (['waning', 'cooling'].includes(S.phase)) { fogCol.lerp(fogAsh, 0.14); fogD *= 1.16; sunI *= 0.90; }
   scene.fog.color.copy(fogCol); scene.fog.density = fogD; sun.intensity = sunI;
   ghost.scale.y = exag;
 
-  if(tabletop.active){tabletop.update(xrFrame,dt);renderer.render(tabletop.scene,camera);return;}
+  if (tabletop.active) { tabletop.update(xrFrame, dt); renderer.render(tabletop.scene, camera); return; }
+  if (VR_PREVIEW) {
+    vrCam.aspect = camera.aspect;
+    vrCam.updateProjectionMatrix();
+    renderer.setClearColor(0x141820, 1);
+    tabletop.renderPreview(vrCam);
+    return;
+  }
   const ground = updateCamera(dt);
+  sky.position.copy(camera.position);
   updateLOD();
   updateWindow(dt, camera.position.y - ground);
   camera.updateMatrixWorld();
@@ -1807,6 +1997,10 @@ function frame(now, xrFrame) {
   updateNavUI(dt, ground);
 
 }
+const VR_PREVIEW = location.search.includes('vrpreview');
+const vrCam = new THREE.PerspectiveCamera(42, 1, 0.02, 20);
+vrCam.position.set(0.38, 0.28, 0.44);
+vrCam.lookAt(0.0, 0.03, 0.0);
 apply(P);
 renderer.setAnimationLoop(frame);
 requestAnimationFrame(() => $('loading').classList.add('done'));

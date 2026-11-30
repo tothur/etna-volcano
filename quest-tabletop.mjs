@@ -785,17 +785,19 @@ export function createTabletop({
     bakeScene.add(bakeQuad);
 
     const BAKE_VS = /* glsl */`
-      varying vec2 vUv;
+      out vec2 vUv;
       void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }
     `;
 
     const bakeHeightMat = rtHeight ? new THREE.ShaderMaterial({
+      glslVersion: THREE.GLSL3,
       uniforms: bakeUniforms,
       vertexShader: BAKE_VS,
       fragmentShader: commonGLSL + /* glsl */`
         uniform vec2 uTableCenter;
         uniform float uTableSpan, uBakeStep;
-        varying vec2 vUv;
+        in vec2 vUv;
+        out vec4 fragColor;
         void main() {
           vec2 wp = uTableCenter + (vUv - 0.5) * uTableSpan;
           vec4 aux;
@@ -805,7 +807,7 @@ export function createTabletop({
           float hx0 = terrainH(wp - vec2(e, 0.0), uBakeStep, aux);
           float hz1 = terrainH(wp + vec2(0.0, e), uBakeStep, aux);
           float hz0 = terrainH(wp - vec2(0.0, e), uBakeStep, aux);
-          gl_FragColor = vec4(h, (hx1 - hx0) / (2.0 * e), (hz1 - hz0) / (2.0 * e), 1.0);
+          fragColor = vec4(h, (hx1 - hx0) / (2.0 * e), (hz1 - hz0) / (2.0 * e), 1.0);
         }
       `,
       depthTest: false,
@@ -813,12 +815,14 @@ export function createTabletop({
     }) : null;
 
     const bakeAlbedoMat = new THREE.ShaderMaterial({
-      uniforms: bakeUniforms,
+      glslVersion: THREE.GLSL3,
+      uniforms: { ...bakeUniforms, uIsBake: { value: 1.0 } },
       vertexShader: BAKE_VS,
       fragmentShader: commonGLSL + /* glsl */`
         uniform vec2 uTableCenter;
         uniform float uTableSpan, uBakeStep;
-        varying vec2 vUv;
+        in vec2 vUv;
+        out vec4 fragColor;
         void main() {
           vec2 wp = uTableCenter + (vUv - 0.5) * uTableSpan;
           vec4 aux, a_;
@@ -833,13 +837,14 @@ export function createTabletop({
           float vSEff = uBakeStep * 0.5;
           vec3 vNW = normalize(vec3(-(hx1 - hx0) / (2.0 * e), 1.0, -(hz1 - hz0) / (2.0 * e)));
           vec3 gNW = vNW;
-          float gAO = 1.0, gRock = 0.0, gScree = 0.0;
+          float gAO = 1.0, gRock = 0.0, gScree = 0.0, gSeaMask = 0.0;
+          vec3 gWaterSpec = vec3(0.0);
           vec4 diffuseColor = vec4(1.0);
           vec3 totalEmissiveRadiance = vec3(0.0);
-          ${fragColorGLSL.replaceAll('fwidth(vW.xz)', '(fwidth(vW.xz) * 0.25)')}
-          ${fragEmisGLSL.replaceAll('fwidth(vW.xz)', '(fwidth(vW.xz) * 0.25)')}
+          ${fragColorGLSL.replaceAll('fwidth(vW.xz)', 'vec2(uBakeStep * 0.35)')}
+          ${fragEmisGLSL.replaceAll('fwidth(vW.xz)', 'vec2(uBakeStep * 0.35)')}
           float em = clamp(max(totalEmissiveRadiance.r, max(totalEmissiveRadiance.g, totalEmissiveRadiance.b)) / 4.0, 0.0, 1.0);
-          gl_FragColor = vec4(sqrt(clamp(diffuseColor.rgb * 0.5, 0.0, 1.0)), em);
+          fragColor = vec4(sqrt(clamp(diffuseColor.rgb * 0.5, 0.0, 1.0)), em);
         }
       `,
       depthTest: false,
@@ -919,11 +924,18 @@ export function createTabletop({
         .replace('#include <color_fragment>', /* glsl */`
           #include <color_fragment>
           vec4 baked = texture2D(tBakedAlbedo, vUvT);
-          float micro = texture2D(tNoise, vW.xz / 24.0).r;
-          float mx = texture2D(tNoise, (vW.xz + vec2(5.0, 0.0)) / 24.0).r - micro;
-          float mz = texture2D(tNoise, (vW.xz + vec2(0.0, 5.0)) / 24.0).r - micro;
-          diffuseColor.rgb = baked.rgb * baked.rgb * 2.0 * (0.91 + 0.18 * micro);
-          gNW = normalize(vNW + vec3(-mx, 0.0, -mz) * 0.42 * uExag);
+          float landM = smoothstep(1.5, 16.0, vW.y);
+          float micro = texture2D(tNoise, vW.xz / 140.0).r;
+          float mx = texture2D(tNoise, (vW.xz + vec2(18.0, 0.0)) / 140.0).r - micro;
+          float mz = texture2D(tNoise, (vW.xz + vec2(0.0, 18.0)) / 140.0).r - micro;
+          // Keep Ionian Sea silky smooth with ZERO high-frequency dark normal aliasing in VR!
+          diffuseColor.rgb = baked.rgb * baked.rgb * 2.0 * mix(1.0, 0.92 + 0.16 * micro, landM);
+          vec3 landN = normalize(vNW + vec3(-mx, 0.0, -mz) * 0.36 * uExag);
+          gNW = normalize(mix(vec3(0.0, 1.0, 0.0), landN, landM));
+        `)
+        .replace('#include <roughnessmap_fragment>', /* glsl */`
+          #include <roughnessmap_fragment>
+          roughnessFactor = mix(0.14, roughnessFactor, smoothstep(1.5, 14.0, vW.y));
         `)
         .replace('#include <emissivemap_fragment>', /* glsl */`
           #include <emissivemap_fragment>
@@ -1652,7 +1664,7 @@ export function createTabletop({
   let placed = false;
   let lastP = -1;
   let lastBakedSeq = -1;
-  let lastBakedHeightKey = '';
+  let lastBakedHeightKey = null;
   let lastBakeAt = 0;
   let lastSmokeSeq = -1;
   let lastGlowSeq = -1;
@@ -2661,7 +2673,7 @@ export function createTabletop({
     document.body.classList.add('in-xr');
     lastP = -1;
     lastBakedSeq = -1;
-    lastBakedHeightKey = '';
+    lastBakedHeightKey = null;
     lastSmokeSeq = -1;
     lastGlowSeq = -1;
     lastLight = '';
@@ -2697,7 +2709,7 @@ export function createTabletop({
         lastBakeAt = now;
         const ps = uniforms.uParoxState?.value;
         const hKey = ps ? `${ps.z.toFixed(4)}` : '';
-        const hDirty = hKey !== lastBakedHeightKey;
+        const hDirty = lastBakedHeightKey === null || hKey !== lastBakedHeightKey;
         lastBakedHeightKey = hKey;
         bakeTerrain(hDirty);
       }
@@ -3233,9 +3245,43 @@ export function createTabletop({
     }
   }
 
+  function renderPreview(cam) {
+    if (!holder.visible) {
+      holder.visible = true;
+      holder.position.set(0, 0, 0);
+      holder.scale.setScalar(1);
+      holder.rotation.set(0, 0, 0);
+      placed = true;
+    }
+    const stNow = state ? state() : { p: 0.48, clock: 1200, exag: 1, light: 'day', seq: 0 };
+    if (bakeTerrain) {
+      const seq = stNow.seq ?? stNow.p;
+      if (lastBakedSeq !== seq) {
+        lastBakedSeq = seq;
+        const ps = uniforms.uParoxState?.value;
+        const hKey = ps ? `${ps.x.toFixed(3)},${ps.y.toFixed(3)},${ps.z.toFixed(3)}` : '';
+        const hDirty = lastBakedHeightKey === null || hKey !== lastBakedHeightKey;
+        lastBakedHeightKey = hKey;
+        bakeTerrain(hDirty);
+      }
+    }
+    holder.updateMatrixWorld(true);
+    tableNormalMat.value.getNormalMatrix(holder.matrixWorld);
+    if (euUniforms && smoke && glow) {
+      const me = cam.matrixWorld.elements;
+      euUniforms.uCamR.value.set(me[0], me[1], me[2]);
+      euUniforms.uCamU.value.set(me[4], me[5], me[6]);
+      euUniforms.uCamB.value.set(me[8], me[9], me[10]);
+      smoke.upload(cam.position);
+      glow.upload();
+    }
+    renderer.render(scene, cam);
+  }
+
   return {
     enter,
     update,
+    renderPreview,
     scene,
     get active() { return !!session; },
   };

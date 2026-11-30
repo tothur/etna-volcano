@@ -379,19 +379,24 @@ export function createEruption(g, terrain) {
 
     const ev = paroxysmEvolution(time);
 
-    // Persistent white volcanic degassing plumes from all 4 summit craters
-    const degasCount = time < 0 ? 68 : time > 3900 ? 58 : 28;
+    // Persistent white volcanic degassing plumes from all 4 summit craters (graceful tall steam in quiet/cooling phases)
+    const quietMode = time < 0 || time > 3900;
+    const degasCount = time < 0 ? 78 : time > 3900 ? 68 : 28;
     for (let i = 0; i < degasCount; i++) {
       const cr = craters[i % craters.length];
-      const age = (((time * 0.35 + i * 2.63) % 85) + 85) % 85;
+      const period = quietMode ? 110 : 85;
+      const age = (((time * 0.35 + i * 2.87) % period) + period) % period;
+      const frac = age / period;
       const a = i * 2.39996;
-      const rr = 18 + (i % 4) * 22;
-      const x = cr.x + Math.cos(a) * rr + g.wind.x * age * 0.36;
-      const z = cr.z + Math.sin(a) * rr + g.wind.z * age * 0.36;
+      const rr = 14 + (i % 4) * 18;
+      const x = cr.x + Math.cos(a) * rr + g.wind.x * age * (quietMode ? 0.55 : 0.36);
+      const z = cr.z + Math.sin(a) * rr + g.wind.z * age * (quietMode ? 0.55 : 0.36);
       const gY = cr.h ?? surface(x, z);
-      const lift = age * (3.8 + 2.4 * ev.unrest);
-      const alpha = (0.18 + 0.16 * ev.unrest) * (1 - age / 92);
-      puff(4, x, gY + 18 + lift, z, 32 + age * 1.55, alpha, colors.steam, age, 85, 0, i, gY);
+      const lift = age * (quietMode ? (5.4 + 2.2 * ev.unrest) : (3.8 + 2.4 * ev.unrest));
+      const fade = smooth(0, 0.08, frac) * (1 - smooth(0.45, 1.0, frac));
+      const alpha = (quietMode ? (0.44 + 0.16 * ev.unrest) : (0.20 + 0.14 * ev.unrest)) * fade;
+      const sz = quietMode ? (72 + age * 2.4) : (38 + age * 1.65);
+      puff(4, x, gY + 26 + lift, z, sz, alpha, colors.steam, age, period, 0, i, gY);
     }
 
     // Pre-paroxysm escalating Strombolian bursts inside the SE Crater (-7200..0 s)
