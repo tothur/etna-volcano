@@ -290,16 +290,17 @@ body:not(.show-labels) .label { display: none; }
 </div>
 
 <div class="pop" id="optsPop" hidden>
-  <h2>Scene</h2>
-  <div class="row"><span>Light</span><span class="seg2" role="group" aria-label="Light"><button id="lDay" type="button" aria-pressed="true">Day</button><button id="lDusk" type="button" aria-pressed="false">Dusk</button><button id="lNight" type="button" aria-pressed="false">Night</button></span></div>
-  <div class="row"><span>Relief</span><span class="seg2" role="group" aria-label="Vertical exaggeration"><button id="ex1" type="button" aria-pressed="true">1×</button><button id="ex15" type="button" aria-pressed="false">1.5×</button><button id="ex2" type="button" aria-pressed="false">2×</button><button id="ex3" type="button" aria-pressed="false">3×</button></span></div>
-  <h2>Overlays</h2>
-  <button class="row" id="ghost" type="button" aria-pressed="false"><span>Terrain wireframe</span><i class="switch" aria-hidden="true"></i></button>
-  <button class="row" id="tLabels" type="button" aria-pressed="true"><span>Place names</span><i class="switch" aria-hidden="true"></i></button>
-  <button class="row" id="tCoords" type="button" aria-pressed="false"><span>Position and altitude</span><i class="switch" aria-hidden="true"></i></button>
+  <h2 data-i18n="scene">Scene</h2>
+  <div class="row"><span data-i18n="light">Light</span><span class="seg2" role="group" aria-label="Light"><button id="lDay" type="button" aria-pressed="true" data-i18n="day">Day</button><button id="lDusk" type="button" aria-pressed="false" data-i18n="dusk">Dusk</button><button id="lNight" type="button" aria-pressed="false" data-i18n="night">Night</button></span></div>
+  <div class="row"><span data-i18n="relief">Relief</span><span class="seg2" role="group" aria-label="Vertical exaggeration"><button id="ex1" type="button" aria-pressed="true">1×</button><button id="ex15" type="button" aria-pressed="false">1.5×</button><button id="ex2" type="button" aria-pressed="false">2×</button><button id="ex3" type="button" aria-pressed="false">3×</button></span></div>
+  <div class="row"><span data-i18n="language">Language</span><span class="seg2" role="group" aria-label="Language"><button id="langEn" type="button" aria-pressed="true">EN</button><button id="langHu" type="button" aria-pressed="false">HU</button></span></div>
+  <h2 data-i18n="overlays">Overlays</h2>
+  <button class="row" id="ghost" type="button" aria-pressed="false"><span data-i18n="wireframe">Terrain wireframe</span><i class="switch" aria-hidden="true"></i></button>
+  <button class="row" id="tLabels" type="button" aria-pressed="true"><span data-i18n="placeNames">Place names</span><i class="switch" aria-hidden="true"></i></button>
+  <button class="row" id="tCoords" type="button" aria-pressed="false"><span data-i18n="posAlt">Position and altitude</span><i class="switch" aria-hidden="true"></i></button>
   <hr>
-  <button class="item" type="button" id="helpBtn" aria-expanded="false">Mouse and keyboard<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M7 10h.01M11 10h.01M15 10h.01M8 14h8"/></svg></button>
-  <button class="item" type="button" id="aboutBtn">About this reconstruction<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg></button>
+  <button class="item" type="button" id="helpBtn" aria-expanded="false"><span data-i18n="mouseKeys">Mouse and keyboard</span><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M7 10h.01M11 10h.01M15 10h.01M8 14h8"/></svg></button>
+  <button class="item" type="button" id="aboutBtn"><span data-i18n="aboutModel">About this reconstruction</span><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg></button>
 </div>
 
 <p class="toast glass" id="modeHint" role="status"></p>
@@ -343,7 +344,7 @@ body:not(.show-labels) .label { display: none; }
 </script>
 <script type="module">
 import * as THREE from 'three';
-import { createTabletop } from './quest-tabletop.mjs?v=20261130etna6';
+import { createTabletop } from './quest-tabletop.mjs?v=20261130etna7';
 import { eruptionClock, paroxysmEvolution, summitHeight, SUMMIT_GLSL, createEruption } from './eruption-model.mjs?v=20261130etna5';
 import { clipmapCenter } from './terrain-lod.mjs';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
@@ -445,7 +446,7 @@ function state(p) {
             : 0.22 * (1 - smooth(0.90, 1.0, u));
   return { phase, u, clock, parox, hot };
 }
-const STAGES = {
+const STAGES_EN = {
   degassing: ['Passive Summit Degassing', 'Mount Etna in its quiet modern state: Voragine (3,403 m), Bocca Nuova, Northeast Crater and Southeast Crater (3,357 m) continuously vent white steam and SO₂ plumes over Sicily.'],
   strombolian: ['Strombolian Unrest', 'Volcanic tremor climbs as gas-rich basalt ascends the Southeast Crater conduit. Glowing cracks pulse inside the crater and intermittent Strombolian bursts eject incandescent spatter.'],
   onset: ['Vent Intensification', 'Explosions merge into a continuous roaring fire-spatter jet 200–400 m above the Southeast Crater rim, while a dark ash-laden gas column begins rising into the Mediterranean sky.'],
@@ -454,6 +455,49 @@ const STAGES = {
   advance: ['Tephra Plume & Lava Advance', 'The broad umbrella ash plume drifts southeast toward Zafferana Etnea, Catania and the Ionian Sea while bifurcated ʻaʻā lava channels spread across the Valle del Bove floor.'],
   waning: ['Paroxysm Waning', 'Magma pressure drops and fountaining subsides into rhythmic spatter bursts. Fresh black scoria crowns the Southeast Crater rim while active lava channels start crusting over.'],
   cooling: ['Cooling Flows & Ash Fallout', 'Passive white degassing resumes at the summit. Incandescent cracks glow beneath dark crusted Valle del Bove lava flows while fine dark basaltic ash settles downwind.'],
+};
+const STAGES_HU = {
+  degassing: ['Passzív csúcsi gázkibocsátás', 'Az Etna csendes mai állapota: a Voragine (3403 m), a Bocca Nuova, az Északkeleti- és a Délkeleti-kráter (3357 m) folyamatosan fehér vízgőz- és SO₂-felhőket bocsát Szicília fölé.'],
+  strombolian: ['Stromboli-típusú nyugtalanság', 'A vulkáni remegés felerősödik, ahogy gázban gazdag bazaltmagma emelkedik a Délkeleti-kráter kürtőjében. Izzó repedések pulzálnak a kráterben, és időszakos Stromboli-kitörések szórnak izzó lávacafatot.'],
+  onset: ['Kürtő-felerősödés', 'A robbanások folyamatos, 200–400 m magasra csapó tűzszökőkúttá olvadnak össze a Délkeleti-kráter pereme felett, miközben sötét, hamuval telített gázoszlop emelkedik a Földközi-tenger ege felé.'],
+  fountain: ['Lávaszökőkút csúcspontja', 'Tartós, 600–850 m magas izzó bazalt-lávaszökőkút tör fel a Délkeleti-kráterből, 9–11 km magasra emelkedő, a jón-tengeri szélben délkelet felé hajló tefraoszlopot táplálva.'],
+  overflow: ['Valle del Bove lávaátömlés', 'Az olvadt bazalt áttöri a keleti kráterperemet, és izzó narancsvörös lávafolyamokban zúdul le a meredek nyugati falon a 7 × 5 km-es Valle del Bove kalderába.'],
+  advance: ['Hamuoszlop és lávaelőrenyomulás', 'A széles ernyő alakú hamufelhő délkelet felé sodródik Zafferana Etnea, Catania és a Jón-tenger irányába, miközben elágazó ʻaʻā lávacsatornák terülnek szét a Valle del Bove alján.'],
+  waning: ['A paroxizmus lecsengése', 'A magmanyomás csökken, a lávaszökőkút ritmikus fröccsenésekké szelídül. Friss fekete salak koronázza a Délkeleti-kráter peremét, az aktív lávafolyamok pedig kérgesedni kezdenek.'],
+  cooling: ['Hűlő lávafolyamok és hamuhullás', 'A csúcson visszatér a passzív fehér gázkibocsátás. A Valle del Bove sötét, kihűlő lávakérge alatt még izzó repedések parázslanak, miközben finom bazalthamu ülepedik le szélirányban.'],
+};
+let lang = (() => {
+  try { const s = localStorage.getItem('etna.lang'); if (s === 'hu' || s === 'en') return s; } catch (_) {}
+  return (navigator.language || '').toLowerCase().startsWith('hu') ? 'hu' : 'en';
+})();
+const getStages = () => (lang === 'hu' ? STAGES_HU : STAGES_EN);
+const I18N = {
+  en: {
+    place: 'Mount Etna · Sicily, Italy', questBtn: 'Open Quest tabletop',
+    more: 'About this moment', less: 'Less', modern: 'Modern Etna',
+    orbit: 'Orbit', fly: 'Fly', walk: 'Walk', places: 'Places', options: 'Options',
+    scene: 'Scene', light: 'Light', day: 'Day', dusk: 'Dusk', night: 'Night',
+    relief: 'Relief', language: 'Language', overlays: 'Overlays',
+    wireframe: 'Terrain wireframe', placeNames: 'Place names', posAlt: 'Position and altitude',
+    mouseKeys: 'Mouse and keyboard', aboutModel: 'About this reconstruction', credits: 'Credits',
+    eruptView: 'Watch the paroxysm',
+    views: { overview: 'Overview', summit: 'Summit craters (3,403 m)', vdb: 'Valle del Bove cliffs', ashfall: 'Downwind tephra plume', sapienza: 'Rifugio Sapienza', coast: 'Ionian Coast & Timpe', walk: 'Walk Valle del Bove rim' },
+    bands: { degassing: 'Degassing', strombolian: 'Strombolian', onset: 'Vent Onset', fountain: 'Fountain', overflow: 'VdB Lava', advance: 'Ash Plume', waning: 'Waning', cooling: 'Cooling' },
+    hints: { orbit: 'Drag to rotate · right-drag to pan · scroll to zoom · double-click to fly there', fly: 'Fly · drag to look · WASD to move · Space / C up and down · Esc to leave', walk: 'Walk · drag to look · WASD to walk · Shift to run · Esc to leave' },
+  },
+  hu: {
+    place: 'Etna vulkán · Szicília, Olaszország', questBtn: 'Quest VR asztal megnyitása',
+    more: 'Erről a pillanatról', less: 'Kevesebb', modern: 'Mai Etna',
+    orbit: 'Keringés', fly: 'Repülés', walk: 'Séta', places: 'Helyek', options: 'Beállítások',
+    scene: 'Jelenet', light: 'Fény', day: 'Nappal', dusk: 'Alkony', night: 'Éjjel',
+    relief: 'Domborzat', language: 'Nyelv', overlays: 'Rétegek',
+    wireframe: 'Domborzati rács', placeNames: 'Helynevek', posAlt: 'Pozíció és magasság',
+    mouseKeys: 'Egér és billentyűzet', aboutModel: 'A modellről', credits: 'Források',
+    eruptView: 'Kitörés lejátszása',
+    views: { overview: 'Áttekintés', summit: 'Csúcskráterek (3403 m)', vdb: 'Valle del Bove falai', ashfall: 'Hamufelhő szélirányban', sapienza: 'Rifugio Sapienza', coast: 'Jón-tengerpart és Timpe', walk: 'Séta a Valle del Bove peremén' },
+    bands: { degassing: 'Gázkibocsátás', strombolian: 'Stromboli', onset: 'Kezdet', fountain: 'Lávaszökőkút', overflow: 'VdB Lávaár', advance: 'Hamuoszlop', waning: 'Lecsengés', cooling: 'Lehűlés' },
+    hints: { orbit: 'Húzd a forgatáshoz · jobb-klikk mozgatás · görgő nagyítás · dupla kattintás repülés', fly: 'Repülés · húzd a nézéshez · WASD mozgás · Space / C fel-le · Esc kilépés', walk: 'Séta · húzd a nézéshez · WASD séta · Shift futás · Esc kilépés' },
+  },
 };
 const TICKS = [
   ['−2 h', 0], ['−45 m', 0.10, 'minor'], ['Onset', 0.28], ['Climax', 0.43],
@@ -1307,24 +1351,56 @@ for (const b of BANDS) {
 }
 
 function updateHud() {
-  const [name, text] = STAGES[S.phase];
+  const tr = I18N[lang];
+  const [name, text] = getStages()[S.phase];
   $('stageName').textContent = name; $('stageText').textContent = text;
-  const time = 'Modern Etna';
+  const time = tr.modern;
   let clock = '';
   if (S.clock < 0) {
     const mins = Math.max(1, Math.ceil(-S.clock / 60));
-    clock = mins >= 60 ? `${(mins / 60).toFixed(1)} h before climax` : `${mins} min before climax`;
+    clock = lang === 'hu'
+      ? (mins >= 60 ? `${(mins / 60).toFixed(1)} ó a tetőzés előtt` : `${mins} perc a tetőzés előtt`)
+      : (mins >= 60 ? `${(mins / 60).toFixed(1)} h before climax` : `${mins} min before climax`);
   } else {
     const sec = Math.floor(S.clock);
-    clock = sec < 3600
-      ? `T+${Math.floor(sec / 60)}m ${String(sec % 60).padStart(2, '0')}s paroxysm`
-      : `T+${(sec / 3600).toFixed(1)} h after onset`;
+    clock = lang === 'hu'
+      ? (sec < 3600 ? `T+${Math.floor(sec / 60)}p ${String(sec % 60).padStart(2, '0')}mp paroxizmus` : `T+${(sec / 3600).toFixed(1)} ó a kitörés után`)
+      : (sec < 3600 ? `T+${Math.floor(sec / 60)}m ${String(sec % 60).padStart(2, '0')}s paroxysm` : `T+${(sec / 3600).toFixed(1)} h after onset`);
   }
   $('time').textContent = time; $('clock').textContent = clock;
   $('cursor').style.bottom = P * 100 + '%';
   colEl.setAttribute('aria-valuenow', String(Math.round(P * 1000))); colEl.setAttribute('aria-valuetext', `${clock}, ${name}`);
   for (const b of BANDS) b.el.classList.toggle('on', b.phase === S.phase);
 }
+function setLang(l) {
+  lang = l === 'hu' ? 'hu' : 'en';
+  try { localStorage.setItem('etna.lang', lang); } catch (_) {}
+  document.documentElement.lang = lang;
+  const tr = I18N[lang];
+  document.title = lang === 'hu' ? 'Etna vulkán · 3D és VR' : 'Mount Etna Volcano';
+  document.querySelector('.place').textContent = tr.place;
+  const qb = $('questMode')?.querySelector('span'); if (qb) qb.textContent = tr.questBtn;
+  for (const el of document.querySelectorAll('[data-i18n]')) {
+    const k = el.dataset.i18n;
+    if (tr[k]) el.textContent = tr[k];
+  }
+  const setLbl = (id, txt) => { const s = $(id)?.querySelector('.lbl'); if (s) s.textContent = txt; };
+  setLbl('mOrbit', tr.orbit); setLbl('mFly', tr.fly); setLbl('mWalk', tr.walk);
+  setLbl('placesBtn', tr.places); setLbl('optsBtn', tr.options);
+  $('eruptView').textContent = tr.eruptView;
+  for (const el of document.querySelectorAll('[data-view]')) {
+    const t = tr.views[el.dataset.view]; if (t) el.textContent = t;
+  }
+  for (const b of BANDS) { const t = tr.bands[b.phase]; if (t) b.el.textContent = t; }
+  $('aboutLink').textContent = tr.credits;
+  $('more').firstElementChild.textContent = $('stageText').hidden ? tr.more : tr.less;
+  $('langEn').setAttribute('aria-pressed', String(lang === 'en'));
+  $('langHu').setAttribute('aria-pressed', String(lang === 'hu'));
+  updateHud();
+  updateModeHint();
+}
+$('langEn').addEventListener('click', () => setLang('en'));
+$('langHu').addEventListener('click', () => setLang('hu'));
 function setP(p) { P = clamp(p, 0, 1); }
 let playing = false, goAnim = null;
 function setPlaying(v) {
@@ -1375,7 +1451,7 @@ function chapter(dir) {
 // title card: the stage text stays folded away unless asked for
 function setStory(open) {
   $('stageText').hidden = !open; $('more').setAttribute('aria-expanded', String(open));
-  $('more').firstElementChild.textContent = open ? 'Less' : 'About this moment'; pref('story', open ? '1' : '0');
+  $('more').firstElementChild.textContent = open ? I18N[lang].less : I18N[lang].more; pref('story', open ? '1' : '0');
 }
 setStory(pref('story') === '1');
 $('more').addEventListener('click', () => setStory($('stageText').hidden));
@@ -1555,7 +1631,7 @@ const MODE_HINT = {
   walk: 'Walk · drag to look · WASD to walk · Shift to run · Esc to leave',
 };
 let hintTimer = 0;
-function updateModeHint() { const h = $('modeHint'); h.textContent = MODE_HINT[camMode]; h.classList.add('show'); clearTimeout(hintTimer); hintTimer = setTimeout(() => h.classList.remove('show'), 5000); }
+function updateModeHint() { const h = $('modeHint'); h.textContent = I18N[lang].hints[camMode]; h.classList.add('show'); clearTimeout(hintTimer); hintTimer = setTimeout(() => h.classList.remove('show'), 5000); }
 
 const dom = renderer.domElement;
 dom.addEventListener('dblclick', e => {
@@ -1916,8 +1992,9 @@ const tabletop = createTabletop({
   state: () => ({
     p: P,
     phase: S.phase,
-    title: STAGES[S.phase][0],
-    subtitle: STAGES[S.phase][1],
+    title: getStages()[S.phase][0],
+    subtitle: getStages()[S.phase][1],
+    lang,
     timeText: $('time').textContent,
     clockText: $('clock').textContent,
     clock: S.clock,
@@ -2002,6 +2079,7 @@ const vrCam = new THREE.PerspectiveCamera(42, 1, 0.02, 20);
 vrCam.position.set(0.38, 0.28, 0.44);
 vrCam.lookAt(0.0, 0.03, 0.0);
 apply(P);
+setLang(lang);
 renderer.setAnimationLoop(frame);
 requestAnimationFrame(() => $('loading').classList.add('done'));
 if (location.search.includes("debug")) window.__dbg = { D, ND, bil, HALF, SIZE, setLight, slotTile, slotA, updateWindow, groundAt, setMode, VIEWS, pickTerrain, camera, controls, U, heightAt, renderer, setP: p => { setPlaying(false); setP(p); }, smoke, glow, paths: () => eruption.paths, VENT, VDB, CX, CZ, eruptionView };

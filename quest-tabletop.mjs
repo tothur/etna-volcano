@@ -1682,6 +1682,9 @@ export function createTabletop({
   let generation = 0;
   let dockUserYOffset = 0;
   let dockUserDistOffset = 0;
+  const dockFreePos = new THREE.Vector3();
+  let dockFreePlaced = false;
+  let dockFreeYaw = 0;
   let openDrawer = null; // null | 'stages' | 'view'
   let drawerAnim = 0;
   let activeSlider = null; // { controller, surface: 'dock'|'drawer', id }
@@ -1773,6 +1776,7 @@ export function createTabletop({
       dockLateralOffset = 0;
       dockUserYOffset = 0;
       dockUserDistOffset = 0;
+      dockFreePlaced = false;
       setExag?.(1);
     } else if (id === 'placeAgain') {
       placed = false;
@@ -1902,7 +1906,14 @@ export function createTabletop({
       const target = pickTarget(i);
       if (target?.surface) {
         const { hit, surface, touch } = target;
-        if (!hit) return;
+        if (!hit) {
+          // Grab any empty area of the panel or drawer to freely reposition it anywhere in 3D space!
+          const startPos = dockFreePlaced ? dockFreePos.clone() : uiRoot.position.clone();
+          const dist = target.distance ?? Math.max(0.28, c.position.distanceTo(target.point));
+          dockDrag = { controller: c, startRayDist: dist, startPoint: target.point.clone(), startPos, isHand: !!touch };
+          pulseHaptic(c, 0.28, 14);
+          return;
+        }
         if (hit.kind === 'slider') {
           activeSlider = { controller: c, surface, id: hit.id, touch };
           lastScrubPhase = state().phase;
@@ -1914,9 +1925,10 @@ export function createTabletop({
         return;
       }
       if (target?.kind === 'dockHandle') {
+        const startPos = dockFreePlaced ? dockFreePos.clone() : uiRoot.position.clone();
         dockDrag = {
-          controller: c, startRayDist: target.distance, startPoint: target.point.clone(),
-          startLateral: dockLateralOffset, startYOff: dockUserYOffset, startDistOff: dockUserDistOffset,
+          controller: c, startRayDist: target.distance ?? Math.max(0.28, c.position.distanceTo(target.point)),
+          startPoint: target.point.clone(), startPos, isHand: false,
         };
         pulseHaptic(c, 0.3, 16);
         return;
@@ -2349,7 +2361,10 @@ export function createTabletop({
     }
 
     // Right-hand translucent glass tool tiles
+    const huDock = st.lang === 'hu';
+    const HU_TOOLS = { drawerStages: 'Szakaszok', drawerView: 'Nézet', exitVR: 'Kilépés' };
     for (const [id, label, icon] of dockTools) {
+      const lbl = (huDock && HU_TOOLS[id]) ? HU_TOOLS[id] : label;
       const r = dockButtons[id];
       const mid = (r.x0 + r.x1) * 0.5;
       const active = (id === 'drawerStages' && openDrawer === 'stages') || (id === 'drawerView' && openDrawer === 'view');
@@ -2385,7 +2400,7 @@ export function createTabletop({
       g.textAlign = 'center';
       g.textBaseline = 'middle';
       g.font = `500 26px ${UI_FONT}`;
-      g.fillText(label, mid, 177);
+      g.fillText(lbl, mid, 177);
     }
 
     // Footer status strip
@@ -2402,11 +2417,11 @@ export function createTabletop({
     g.font = `600 25px ${UI_FONT}`;
     g.textAlign = 'left';
     g.textBaseline = 'middle';
-    g.fillText('MOUNT ETNA', 66, 286);
+    g.fillText(huDock ? 'ETNA VULKÁN' : 'MOUNT ETNA', 66, 286);
 
     g.fillStyle = 'rgba(202, 214, 230, 0.72)';
     g.font = `400 25px ${UI_FONT}`;
-    g.fillText(deskHint(), 262, 286, 1120);
+    g.fillText(huDock ? (hoverGrabBar || dockDrag ? 'Húzd a panelt bárhová a térben' : 'Fogd meg a panelt vagy a csúszkát az áthelyezéshez') : deskHint(), 262, 286, 1120);
 
     // Right-aligned physical scale badge pill
     const sizeText = `${Math.round(holder.scale.x * MODEL_WIDTH * 100)} cm`;
@@ -2431,15 +2446,16 @@ export function createTabletop({
     drawPanel(g, DRAWER_W, DRAWER_H, DRAWER_CORNER_PX);
 
     if (openDrawer === 'stages') {
+      const hu = st.lang === 'hu';
       const byId = Object.fromEntries(DRAWER_STAGES_LAYOUT.map(x => [x.id, x]));
       g.textAlign = 'left';
       g.textBaseline = 'middle';
       g.fillStyle = '#ffffff';
       g.font = `600 30px ${UI_FONT}`;
-      g.fillText('Chapters', 44, 62);
+      g.fillText(hu ? 'Szakaszok' : 'Chapters', 44, 62);
       g.fillStyle = 'rgba(202, 214, 230, 0.62)';
       g.font = `500 25px ${UI_FONT}`;
-      g.fillText('·   Playback speed', 194, 62);
+      g.fillText(hu ? '·   Sebesség' : '·   Playback speed', 210, 62);
 
       // Recessed segmented well behind speed pills
       rrect(g, 554, 22, 388, 80, 40);
@@ -2459,7 +2475,7 @@ export function createTabletop({
         });
       }
 
-      drawPillButton(g, byId.watchEruption, 'Watch Eruption', {
+      drawPillButton(g, byId.watchEruption, hu ? 'Kitörés lejátszása' : 'Watch Eruption', {
         ember: true,
         hover: hoverDrawerId === 'watchEruption',
         icon: 'flame',
@@ -2468,6 +2484,16 @@ export function createTabletop({
         radius: 36,
       });
 
+      const HU_PILLS = {
+        degassing: ['Gázkibocsátás', '−2 ó · Csúcsi gőz'],
+        strombolian: ['Stromboli', '−1 ó · Kitörések'],
+        onset: ['Kezdet', 'T0 · DK-i kráter'],
+        fountain: ['Lávaszökőkút', 'T+18 p · 700 m'],
+        overflow: ['VdB Lávaár', 'T+35 p · Kaszkád'],
+        advance: ['Hamuoszlop', 'T+50 p · 10 km'],
+        waning: ['Lecsengés', 'T+2 ó · Kéreg'],
+        cooling: ['Lehűlés', 'T+6 ó · Hamuhullás'],
+      };
       for (const pill of STAGE_PILLS) {
         const id = `stage:${pill.id}`;
         const r = byId[id];
@@ -2494,17 +2520,19 @@ export function createTabletop({
         g.fillStyle = pill.c;
         g.fill();
 
+        const [pl, ps] = (hu && HU_PILLS[pill.id]) ? HU_PILLS[pill.id] : [pill.label, pill.sub];
         g.fillStyle = act ? '#11141c' : '#f6f8fc';
         g.font = `600 31px ${UI_FONT}`;
         g.textAlign = 'left';
         g.textBaseline = 'middle';
-        g.fillText(pill.label, r.x0 + 24, r.y0 + 58);
+        g.fillText(pl, r.x0 + 24, r.y0 + 58);
 
         g.fillStyle = act ? 'rgba(17, 20, 28, 0.62)' : 'rgba(202, 214, 230, 0.68)';
         g.font = `500 23px ${UI_FONT}`;
-        g.fillText(pill.sub, r.x0 + 24, r.y0 + 95);
+        g.fillText(ps, r.x0 + 24, r.y0 + 95);
       }
     } else if (openDrawer === 'view') {
+      const hu = st.lang === 'hu';
       const byId = Object.fromEntries(DRAWER_VIEW_LAYOUT.map(x => [x.id, x]));
       const curScale = holder.scale.x;
       const yawDeg = normalizedYawDeg();
@@ -2516,9 +2544,9 @@ export function createTabletop({
       g.textAlign = 'left';
       g.textBaseline = 'middle';
       for (const [caption, val, cy] of [
-        ['SIZE', `${Math.round(MODEL_WIDTH * 100 * curScale)} cm`, 73],
-        ['TURN', `${yawDeg}°`, 171],
-        ['RELIEF', `${curExag.toFixed(1)}×`, 269],
+        [hu ? 'MÉRET' : 'SIZE', `${Math.round(MODEL_WIDTH * 100 * curScale)} cm`, 73],
+        [hu ? 'FORGATÁS' : 'TURN', `${yawDeg}°`, 171],
+        [hu ? 'DOMBORZAT' : 'RELIEF', `${curExag.toFixed(1)}×`, 269],
       ]) {
         g.fillStyle = 'rgba(195, 208, 226, 0.62)';
         g.font = `600 18px ${UI_FONT}`;
@@ -2535,7 +2563,7 @@ export function createTabletop({
 
       const rotNorm = (((0.5 + (homeYaw - holder.rotation.y) / (Math.PI * 2)) % 1) + 1) % 1;
       drawSlider(g, byId.rotSlider, rotNorm, hoverDrawerId === 'rotSlider' || activeSlider?.id === 'rotSlider');
-      drawPillButton(g, byId.rotNorth, 'North · 0°', { active: yawDeg < 4 || yawDeg > 356, hover: hoverDrawerId === 'rotNorth', radius: 34 });
+      drawPillButton(g, byId.rotNorth, hu ? 'Észak · 0°' : 'North · 0°', { active: yawDeg < 4 || yawDeg > 356, hover: hoverDrawerId === 'rotNorth', radius: 34 });
 
       drawSlider(g, byId.exagSlider, clamp((curExag - 1) / 3, 0, 1), hoverDrawerId === 'exagSlider' || activeSlider?.id === 'exagSlider');
       drawPillButton(g, byId.exag1, '1×', { active: Math.abs(curExag - 1.0) < 0.08, hover: hoverDrawerId === 'exag1', radius: 34 });
@@ -2551,11 +2579,11 @@ export function createTabletop({
       g.lineWidth = 1.5;
       g.stroke();
 
-      drawPillButton(g, byId.lightDay, 'Day', { active: curLight === 'day', hover: hoverDrawerId === 'lightDay', icon: 'sun', iconSize: 16, radius: 32 });
-      drawPillButton(g, byId.lightDusk, 'Dusk', { active: curLight === 'dusk', hover: hoverDrawerId === 'lightDusk', icon: 'dusk', iconSize: 16, radius: 32 });
-      drawPillButton(g, byId.lightNight, 'Night', { active: curLight === 'night', hover: hoverDrawerId === 'lightNight', icon: 'moon', iconSize: 16, radius: 32 });
+      drawPillButton(g, byId.lightDay, hu ? 'Nappal' : 'Day', { active: curLight === 'day', hover: hoverDrawerId === 'lightDay', icon: 'sun', iconSize: 16, radius: 32 });
+      drawPillButton(g, byId.lightDusk, hu ? 'Alkony' : 'Dusk', { active: curLight === 'dusk', hover: hoverDrawerId === 'lightDusk', icon: 'dusk', iconSize: 16, radius: 32 });
+      drawPillButton(g, byId.lightNight, hu ? 'Éjjel' : 'Night', { active: curLight === 'night', hover: hoverDrawerId === 'lightNight', icon: 'moon', iconSize: 16, radius: 32 });
 
-      // Today's Rim toggle with genuine visual switch capsule
+      // Terrain Wireframe toggle with genuine visual switch capsule
       const tg = byId.toggleGhost;
       const tgHov = hoverDrawerId === 'toggleGhost';
       rrect(g, tg.x0, tg.y0, tg.x1 - tg.x0, tg.y1 - tg.y0, 32);
@@ -2568,7 +2596,7 @@ export function createTabletop({
       g.font = `500 25px ${UI_FONT}`;
       g.textAlign = 'left';
       g.textBaseline = 'middle';
-      g.fillText('Terrain Wireframe', tg.x0 + 28, (tg.y0 + tg.y1) * 0.5 + 1);
+      g.fillText(hu ? 'Domborzati rács' : 'Terrain Wireframe', tg.x0 + 28, (tg.y0 + tg.y1) * 0.5 + 1);
 
       // Pill switch on the right
       const swW = 68, swH = 38;
@@ -2582,7 +2610,7 @@ export function createTabletop({
       g.fillStyle = '#ffffff';
       g.fill();
 
-      drawPillButton(g, byId.resetView, 'Reset', { hover: hoverDrawerId === 'resetView', icon: 'reset', iconSize: 16, radius: 32 });
+      drawPillButton(g, byId.resetView, hu ? 'Alaphelyzet' : 'Reset', { hover: hoverDrawerId === 'resetView', icon: 'reset', iconSize: 16, radius: 32 });
     }
 
     drawerTex.needsUpdate = true;
@@ -2953,15 +2981,27 @@ export function createTabletop({
       }
     }
 
+    // Free 3D console repositioning: move the dock anywhere in the room (ray or direct hand drag),
+    // automatically facing the user and staying parked wherever released.
     if (placed && dockDrag) {
-      controllerRay(dockDrag.controller);
-      _hitW.copy(raycaster.ray.origin).addScaledVector(raycaster.ray.direction, dockDrag.startRayDist);
-      const dy = _hitW.y - dockDrag.startPoint.y;
-      const dr = (_hitW.x - dockDrag.startPoint.x) * Math.sin(homeYaw) + (_hitW.z - dockDrag.startPoint.z) * Math.cos(homeYaw);
-      const lateral = (_hitW.x - dockDrag.startPoint.x) * Math.cos(homeYaw) - (_hitW.z - dockDrag.startPoint.z) * Math.sin(homeYaw);
-      dockLateralOffset = clamp(dockDrag.startLateral + lateral, -0.55, 0.55);
-      dockUserYOffset = clamp(dockDrag.startYOff + dy, -0.012, 0.28);
-      dockUserDistOffset = clamp(dockDrag.startDistOff + dr, -0.14, 0.36);
+      const dragIdx = controllers.indexOf(dockDrag.controller);
+      const dragContact = dragIdx >= 0 ? contacts[dragIdx] : null;
+      if (dockDrag.isHand && dragContact?.jointTracked) {
+        _hitW.copy(dragContact.joint);
+      } else {
+        // Allow thumbstick Y to push/pull the panel closer or farther while dragging
+        const src = dockDrag.controller.userData?.source;
+        const gp = src?.gamepad;
+        if (gp && gp.axes.length >= 4 && Math.abs(gp.axes[3]) > 0.18) {
+          dockDrag.startRayDist = clamp(dockDrag.startRayDist - gp.axes[3] * dt * 0.9, 0.24, 3.0);
+        }
+        controllerRay(dockDrag.controller);
+        _hitW.copy(raycaster.ray.origin).addScaledVector(raycaster.ray.direction, dockDrag.startRayDist);
+      }
+      dockFreePos.copy(dockDrag.startPos).add(_hitW).sub(dockDrag.startPoint);
+      dockFreePos.y = clamp(dockFreePos.y, 0.15, 2.6);
+      dockFreePlaced = true;
+      dockFreeYaw = Math.atan2(_camPosW.x - dockFreePos.x, _camPosW.z - dockFreePos.z);
     }
 
     if (placed && cornerDrag) {
@@ -3041,13 +3081,18 @@ export function createTabletop({
     _camPosW.setFromMatrixPosition(xrCam.matrixWorld);
 
     if (placed) {
-      const sn = Math.sin(homeYaw), cs = Math.cos(homeYaw);
-      uiRoot.position.set(
-        dockHome.x + cs * dockLateralOffset + sn * dockUserDistOffset,
-        dockHome.y + 0.066 + dockUserYOffset,
-        dockHome.z - sn * dockLateralOffset + cs * dockUserDistOffset,
-      );
-      uiRoot.rotation.set(0, homeYaw, 0);
+      if (dockFreePlaced) {
+        uiRoot.position.copy(dockFreePos);
+        uiRoot.rotation.set(0, dockFreeYaw, 0);
+      } else {
+        const sn = Math.sin(homeYaw), cs = Math.cos(homeYaw);
+        uiRoot.position.set(
+          dockHome.x + cs * dockLateralOffset + sn * dockUserDistOffset,
+          dockHome.y + 0.066 + dockUserYOffset,
+          dockHome.z - sn * dockLateralOffset + cs * dockUserDistOffset,
+        );
+        uiRoot.rotation.set(0, homeYaw, 0);
+      }
 
       // Highlight the grip while the console is being repositioned.
       const grabHot = hoverGrabBar || !!dockDrag;
