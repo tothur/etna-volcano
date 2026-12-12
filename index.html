@@ -344,7 +344,7 @@ body:not(.show-labels) .label { display: none; }
 </script>
 <script type="module">
 import * as THREE from 'three';
-import { createTabletop } from './quest-tabletop.mjs?v=20261130etna7';
+import { createTabletop } from './quest-tabletop.mjs?v=20261212etna2';
 import { eruptionClock, paroxysmEvolution, summitHeight, SUMMIT_GLSL, createEruption } from './eruption-model.mjs?v=20261130etna5';
 import { clipmapCenter } from './terrain-lod.mjs';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
@@ -722,6 +722,11 @@ float terrainH(vec2 xz, float minL, out vec4 aux) {
   return b + seaMask * detailBand(xz, minL, 1e5, terrRough(xz, aux));
 }
 vec3 lin(vec3 c) { return pow(c, vec3(2.2)); }
+// XR keeps the coefficient of the live satellite image in R. GB hold
+// premultiplied red and blue for the near-neutral deposits and blue water.
+vec3 overlayColor(vec3 rgb) {
+  return uIsBake > 0.5 ? vec3(0.0, rgb.rb) : rgb;
+}
 `;
 // vertex body: computes world xz (vW), height, normal for a clipmap level vertex
 const LEVEL_VS = /* glsl */`
@@ -775,11 +780,13 @@ const FRAG_COLOR = /* glsl */`
     gAO = mix(1.0, clamp(1.0 - (hsr - hb) / (aoR * 0.42), 0.50, 1.12), landM);
   }
   float n3 = texture(tNoise, vW.xz / 52.0).r, n4 = texture(tNoise, vW.xz / 6.5).r, n5 = texture(tNoise, vW.xz / 2.2).r;
-  vec2 uvs = wuv(vW.xz); uvs.y = 1.0 - uvs.y;
-  vec3 sat = texture(tSat, uvs).rgb;
-  float sl = dot(sat, vec3(0.333));
-  sat = mix(vec3(sl), sat, 1.18) * 1.28 * (0.89 + 0.22 * n4) * (0.91 + 0.18 * n3);
-  col = sat * mix(1.0, gAO, 0.35);
+  vec3 sat = vec3(1.0, 0.0, 0.0);
+  if (uIsBake < 0.5) {
+    vec2 uvs = wuv(vW.xz); uvs.y = 1.0 - uvs.y;
+    sat = texture(tSat, uvs).rgb;
+    sat = mix(vec3(dot(sat, vec3(0.333))), sat, 1.18);
+  }
+  col = sat * 1.28 * (0.89 + 0.22 * n4) * (0.91 + 0.18 * n3) * mix(1.0, gAO, 0.35);
 
   // Fresh dark basaltic lava flows poured into Valle del Bove during the paroxysm
   {
@@ -789,14 +796,14 @@ const FRAG_COLOR = /* glsl */`
     if (dep > 0.008) {
       vec3 clinker = voro(vW.xz / 10.0);
       vec3 freshLava = lin(vec3(0.055, 0.052, 0.056)) * (0.68 + 0.55 * n4) * (0.78 + 0.44 * clinker.z);
-      col = mix(col, freshLava, smoothstep(0.010, 0.085, dep));
+      col = mix(col, overlayColor(freshLava), smoothstep(0.010, 0.085, dep));
     }
   }
   // Dark basaltic tephra dusting downwind toward Zafferana Etnea & Catania
   vec2 fuv = (vW.xz - uFallXZ) / uFallS;
   if (uDepOn > 0.5 && fuv.x >= 0.0 && fuv.y >= 0.0 && fuv.x <= 1.0 && fuv.y <= 1.0) {
     float dust = texture(tFallout, fuv).r;
-    col = mix(col, lin(vec3(0.18, 0.17, 0.165)) * (0.84 + 0.24 * n4), min(0.76, dust * 1.45));
+    col = mix(col, overlayColor(lin(vec3(0.18, 0.17, 0.165))) * (0.84 + 0.24 * n4), min(0.76, dust * 1.45));
   }
 
   // Physical optical Ionian Sea coastline shading (h <= 1.8 m):
@@ -836,7 +843,7 @@ const FRAG_COLOR = /* glsl */`
     float spec = pow(max(dot(seaN, H), 0.0), 140.0) * (1.0 - uIsBake);
     vec3 sunGlint = min(uSkySunGlow * spec * 1.25, vec3(1.65));
     vec3 bakedSea = mix(seaBody * 1.15, skyRefl * 0.78, 0.24);
-    col = mix(col, uIsBake > 0.5 ? bakedSea : seaBody * (1.0 - fresnel * 0.58), seaW);
+    col = mix(col, uIsBake > 0.5 ? overlayColor(bakedSea) : seaBody * (1.0 - fresnel * 0.58), seaW);
     gWaterSpec = min(skyRefl * fresnel * 0.58 * (1.0 - surf * 0.7) + sunGlint, vec3(2.4)) * seaW * (1.0 - uIsBake);
     gNW = normalize(mix(gNW, seaN, seaW));
     gSeaMask = seaW * (1.0 - surf * 0.6);
@@ -885,17 +892,21 @@ const FRAG_EMIS = /* glsl */`
     if (uDepOn > 0.5 && duv.x > 0.0 && duv.y > 0.0 && duv.x < 1.0 && duv.y < 1.0) {
       vec2 dep = texture(tDep, duv).rg;
       if (dep.r > 0.008 && dep.g > 0.02) {
-        vec2 flowDrift = vec2(uTime * 0.015, uTime * 0.008);
-        vec2 warpL = vec2(texture(tNoise, vW.xz / 65.0 - flowDrift * 0.4).r - 0.5, texture(tNoise, vW.xz / 65.0 + 0.41).r - 0.5) * 16.0;
-        vec3 plate = voro((vW.xz + warpL) / 36.0 - flowDrift);
-        vec3 fineV = voro((rotL * (vW.xz - warpL * 0.6)) / 13.5 - flowDrift * 1.8);
-        float plateCrack = 1.0 - smoothstep(0.0, 0.18, plate.y);
-        float fineCrack = 1.0 - smoothstep(0.0, 0.22, fineV.y);
-        float crustBreak = max(plateCrack, fineCrack * 0.78);
+        // XR animates the crust in the live shader. Bake only stable channel heat.
+        float crustBreak = 0.54;
+        if (uIsBake < 0.5) {
+          vec2 flowDrift = vec2(uTime * 0.015, uTime * 0.008);
+          vec2 warpL = vec2(texture(tNoise, vW.xz / 65.0 - flowDrift * 0.4).r - 0.5, texture(tNoise, vW.xz / 65.0 + 0.41).r - 0.5) * 16.0;
+          vec3 plate = voro((vW.xz + warpL) / 36.0 - flowDrift);
+          vec3 fineV = voro((rotL * (vW.xz - warpL * 0.6)) / 13.5 - flowDrift * 1.8);
+          float plateCrack = 1.0 - smoothstep(0.0, 0.18, plate.y);
+          float fineCrack = 1.0 - smoothstep(0.0, 0.22, fineV.y);
+          crustBreak = max(plateCrack, fineCrack * 0.78);
+        }
         float coreFlow = smoothstep(0.014, 0.12, dep.r);
         float openChannel = smoothstep(0.42, 0.86, dep.g);
         float heat = dep.g * dep.g;
-        float glowL = coreFlow * heat * (0.14 + 0.52 * openChannel + 1.48 * crustBreak) * pulse;
+        float glowL = coreFlow * heat * (0.14 + 0.52 * openChannel + 1.48 * crustBreak) * (uIsBake > 0.5 ? 1.0 : pulse);
         vec3 lowCol = vec3(0.85, 0.05, 0.005);
         vec3 midCol = vec3(1.0, 0.26, 0.015);
         vec3 hotCol = vec3(1.0, 0.72, 0.18);
@@ -1189,9 +1200,11 @@ class Smoke {
     }
     if (total === 0) { this.g.instanceCount = 0; return 1; }
     let n = 0, dmin = 1e9, dmax = -1e9;
-    const pickStep = maxCount > 0 && total > maxCount ? total / maxCount : 1;
-    for (let f = 0; f < total; f += pickStep) {
-      const i = cand[f | 0];
+    // Bound the loop by an integer count so fractional strides cannot add a sprite.
+    const count = maxCount > 0 ? Math.min(total, maxCount) : total;
+    const pickStep = total / count;
+    for (let k = 0; k < count; k++) {
+      const i = cand[Math.floor(k * pickStep)];
       const d = (this.px[i] - cx) * fx + (this.py[i] - cy) * fy + (this.pz[i] - cz) * fz;
       this.keys[i] = d; this.order[n++] = i; if (d < dmin) dmin = d; if (d > dmax) dmax = d;
     }
@@ -1510,7 +1523,7 @@ function setLight(m) {
   medSkyUniforms.uStars.value = LIGHT.stars;
   U.uNightBounce.value = LIGHT.bounce;
   sun.color.set(LIGHT.col); hemi.color.set(LIGHT.hs); hemi.groundColor.set(LIGHT.hg); hemi.intensity = LIGHT.hemi;
-  renderer.toneMappingExposure = LIGHT.exp;
+  if (!tabletop.active && !VR_PREVIEW) renderer.toneMappingExposure = LIGHT.exp;
   fogClear.set(LIGHT.fog); fogPaleo.set(LIGHT.fogP); fogAsh.set(LIGHT.ash);
   EU.uSunDir.value.copy(sunDir); EU.uSky.value.setRGB(...LIGHT.sky); sunH.set(sunDir.x, sunDir.z).normalize();
   envRT.dispose(); envRT = pmrem.fromScene(envScene); scene.environment = envRT.texture;
@@ -1965,6 +1978,7 @@ const tabletop = createTabletop({
   commonGLSL: COMMON,
   fragColorGLSL: FRAG_COLOR,
   fragEmisGLSL: FRAG_EMIS,
+  flowPaths: eruption.paths,
   smoke,
   glow,
   getEnvTexture: () => envRT.texture,

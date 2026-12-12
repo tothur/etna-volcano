@@ -507,10 +507,13 @@ void main() {
   vec3 n = normalize(uCamRLocal * nr.x + uCamULocal * nr.y + uCamBLocal * nz * 0.8);
   float diff = clamp((dot(n, uSunDirLocal) + 0.35) * 0.7407, 0.0, 1.0);
   float thick = tx.b;
-  vec3 light = uSky * (0.65 + 0.35 * n.y) + uBounce * max(-n.y, 0.0) + uSunCol * diff * vHeatShade.y * (1.0 - 0.3 * thick);
-  vec3 col = vCol.rgb * (light + uSunCol * vSilver * (1.0 - thick));
+  // Atlas density shades the interior and rolls off the backlit rim at wispy edges.
+  float transmission = 1.0 - 0.48 * thick;
+  float rim = vSilver * (1.0 - thick) * tx.a;
+  vec3 ambient = uSky * (0.72 + 0.28 * n.y - 0.14 * thick) + uBounce * max(-n.y, 0.0);
+  vec3 col = vCol.rgb * (ambient + uSunCol * (diff * vHeatShade.y * transmission + rim));
   vec3 underCol = mix(vec3(1.0, 0.26, 0.04), vec3(1.0, 0.62, 0.18), clamp(vHeatShade.x * 0.6, 0.0, 1.0));
-  col += underCol * vHeatShade.x * (0.4 + thick) * smoothstep(0.88, 0.08, vUvY) * 3.5;
+  col += underCol * vHeatShade.x * (0.4 + thick) * (1.0 - smoothstep(0.08, 0.88, vUvY)) * 3.5;
   gl_FragColor = vec4(col * a, a);
 }`;
 
@@ -535,7 +538,9 @@ void main() {
   float len = sz + sp * uStreak * 3.8;
   mv.xy += dir * position.y * len + perp * position.x * sz;
   vQ = position.xy * 2.0;
-  vCol = iCol * vec4(vec3(dim), 1.0);
+  // Additive embers overlap along the channels. Keep the brightest gain for the fountain.
+  float gain = mix(0.19, 0.62, smoothstep(5.8, 9.5, iCol.r));
+  vCol = vec4(iCol.rgb * (dim * gain), iCol.a);
   gl_Position = projectionMatrix * mv;
 }`;
 
@@ -678,6 +683,77 @@ function drawIcon(g, name, cx, cy, s, col = '#f3f1ea') {
   g.restore();
 }
 
+// Keep the source R8 noise intact for desktop and CPU sampling. The tabletop
+// reads height and two signed, periodic slopes together at every mip level.
+export function packTerrainNoise(data, size) {
+  const packed = new Uint8Array(size * size * 4);
+  const step = Math.max(1, Math.round(size / 48));
+  const encode = delta => 128 + Math.round(delta * (127 / 255));
+  for (let y = 0; y < size; y++) {
+    const row = y * size;
+    const prev = ((y + size - step) % size) * size;
+    const next = ((y + step) % size) * size;
+    for (let x = 0; x < size; x++) {
+      const i = (row + x) * 4;
+      packed[i] = data[row + x];
+      packed[i + 1] = encode(data[row + (x + step) % size] - data[row + (x + size - step) % size]);
+      packed[i + 2] = encode(data[next + x] - data[prev + x]);
+      packed[i + 3] = 255;
+    }
+  }
+  return packed;
+}
+
+function createTerrainNoise(source) {
+  const { data, width } = source.image;
+  const texture = new THREE.DataTexture(packTerrainNoise(data, width), width, width, THREE.RGBAFormat);
+  texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+  texture.magFilter = THREE.LinearFilter;
+  texture.minFilter = THREE.LinearMipmapLinearFilter;
+  texture.generateMipmaps = true;
+  texture.needsUpdate = true;
+  return texture;
+}
+
+// Signed horizontal velocity in m/s. Rasterize the four routes once, in the
+// same x/z domain as tDep. The closest segment wins where channels approach.
+const FLOW_MAX_SPEED = 5.2;
+export function bakeFlowVelocity(paths, size, span, x0, z0) {
+  const field = new Uint8Array(size * size * 2).fill(128);
+  const nearest = new Float32Array(size * size).fill(Infinity);
+  const cell = span / size;
+  const encode = v => 128 + Math.round(127 * Math.max(-1, Math.min(1, v / FLOW_MAX_SPEED)));
+  for (const { points } of paths) {
+    for (let i = 1; i < points.length; i++) {
+      const a = points[i - 1], b = points[i];
+      const dx = b.x - a.x, dz = b.z - a.z, dt = b.t - a.t;
+      const len2 = dx * dx + dz * dz;
+      if (len2 === 0 || dt <= 0) continue;
+      // Match the hot deposit width, feathering by one texel at the banks.
+      const radius = 44 + 0.014 * b.s;
+      const reach = radius + cell;
+      const loX = Math.max(0, Math.floor((Math.min(a.x, b.x) - reach - x0) / cell));
+      const hiX = Math.min(size - 1, Math.floor((Math.max(a.x, b.x) + reach - x0) / cell));
+      const loZ = Math.max(0, Math.floor((Math.min(a.z, b.z) - reach - z0) / cell));
+      const hiZ = Math.min(size - 1, Math.floor((Math.max(a.z, b.z) + reach - z0) / cell));
+      for (let z = loZ; z <= hiZ; z++) {
+        for (let x = loX; x <= hiX; x++) {
+          const px = x0 + (x + 0.5) * cell - a.x, pz = z0 + (z + 0.5) * cell - a.z;
+          const along = Math.max(0, Math.min(1, (px * dx + pz * dz) / len2));
+          const distance = Math.hypot(px - along * dx, pz - along * dz);
+          const k = z * size + x;
+          if (distance >= reach || distance >= nearest[k]) continue;
+          nearest[k] = distance;
+          const weight = Math.min(1, (reach - distance) / cell);
+          field[2 * k] = encode(weight * dx / dt);
+          field[2 * k + 1] = encode(weight * dz / dt);
+        }
+      }
+    }
+  }
+  return field;
+}
+
 export function createTabletop({
   renderer,
   camera,
@@ -687,6 +763,7 @@ export function createTabletop({
   commonGLSL,
   fragColorGLSL,
   fragEmisGLSL,
+  flowPaths = [],
   smoke,
   glow,
   getEnvTexture,
@@ -752,7 +829,7 @@ export function createTabletop({
     const canFloatRT = renderer.capabilities?.isWebGL2 &&
       (renderer.extensions?.has('EXT_color_buffer_float') || renderer.extensions?.has('EXT_color_buffer_half_float'));
 
-    const rtAlbedo = new THREE.WebGLRenderTarget(BAKE_N, BAKE_N, {
+    const rtLayers = new THREE.WebGLRenderTarget(BAKE_N, BAKE_N, {
       type: THREE.UnsignedByteType,
       format: THREE.RGBAFormat,
       minFilter: THREE.LinearFilter,
@@ -814,7 +891,7 @@ export function createTabletop({
       depthWrite: false,
     }) : null;
 
-    const bakeAlbedoMat = new THREE.ShaderMaterial({
+    const bakeLayersMat = new THREE.ShaderMaterial({
       glslVersion: THREE.GLSL3,
       uniforms: { ...bakeUniforms, uIsBake: { value: 1.0 } },
       vertexShader: BAKE_VS,
@@ -860,18 +937,32 @@ export function createTabletop({
         renderer.setRenderTarget(rtHeight);
         renderer.render(bakeScene, bakeCam);
       }
-      bakeQuad.material = bakeAlbedoMat;
-      renderer.setRenderTarget(rtAlbedo);
+      bakeQuad.material = bakeLayersMat;
+      renderer.setRenderTarget(rtLayers);
       renderer.render(bakeScene, bakeCam);
       renderer.setRenderTarget(prevRT);
       renderer.xr.enabled = prevXR;
     };
 
+    const { x: depX, y: depZ } = uniforms.uDepXZ.value;
+    const flowSize = uniforms.tDep.value.image.width;
+    const velocity = bakeFlowVelocity(flowPaths, flowSize, uniforms.uDepS.value, depX, depZ);
+    const flowMap = new THREE.DataTexture(velocity, flowSize, flowSize, THREE.RGFormat);
+    flowMap.minFilter = flowMap.magFilter = THREE.LinearFilter;
+    flowMap.needsUpdate = true;
+
     const liveUniforms = {
+      tFlow: { value: flowMap },
+      uDepXZ: uniforms.uDepXZ,
+      uDepS: uniforms.uDepS,
+      uDepOn: uniforms.uDepOn,
+      uHot: uniforms.uHot,
       uExag: uniforms.uExag,
       uTime: uniforms.uTime,
-      tNoise: uniforms.tNoise,
-      tBakedAlbedo: { value: rtAlbedo.texture },
+      tNoise: { value: createTerrainNoise(uniforms.tNoise.value) },
+      tLayers: { value: rtLayers.texture },
+      tSat: uniforms.tSat,
+      uSize: uniforms.uSize,
       tBakedHeight: { value: rtHeight ? rtHeight.texture : uniforms.tNoise.value },
       uTableCenter: { value: new THREE.Vector2(cx, cz) },
       uTableSpan: { value: span },
@@ -914,7 +1005,10 @@ export function createTabletop({
         .replace('#include <begin_vertex>', 'vec3 transformed = vec3(vW.x, vW.y * uExag, vW.z);');
 
       sh.fragmentShader = /* glsl */`
-        uniform sampler2D tBakedAlbedo, tNoise;
+        uniform sampler2D tLayers, tNoise, tSat, tFlow;
+        uniform vec2 uDepXZ;
+        uniform float uDepS, uDepOn, uHot;
+        uniform float uSize;
         uniform float uExag, uTime, uCraterGlow;
         uniform vec2 uDomePos;
         uniform mat3 uTabletopNMat;
@@ -923,14 +1017,19 @@ export function createTabletop({
       ` + sh.fragmentShader
         .replace('#include <color_fragment>', /* glsl */`
           #include <color_fragment>
-          vec4 baked = texture2D(tBakedAlbedo, vUvT);
+          vec4 baked = texture2D(tLayers, vUvT);
           float landM = smoothstep(1.5, 16.0, vW.y);
-          float micro = texture2D(tNoise, vW.xz / 140.0).r;
-          float mx = texture2D(tNoise, (vW.xz + vec2(18.0, 0.0)) / 140.0).r - micro;
-          float mz = texture2D(tNoise, (vW.xz + vec2(0.0, 18.0)) / 140.0).r - micro;
-          // Keep Ionian Sea silky smooth with ZERO high-frequency dark normal aliasing in VR!
-          diffuseColor.rgb = baked.rgb * baked.rgb * 2.0 * mix(1.0, 0.92 + 0.16 * micro, landM);
-          vec3 landN = normalize(vNW + vec3(-mx, 0.0, -mz) * 0.36 * uExag);
+          vec3 micro = texture2D(tNoise, vW.xz / 140.0).rgb;
+          vec2 slope = (micro.gb * 255.0 - 128.0) / 127.0;
+          // Sample the original mip chain in full DEM coordinates, including the
+          // tabletop crop offset and the imagery's inverted north/south axis.
+          vec2 satUV = vW.xz * vec2(1.0, -1.0) / uSize + 0.5;
+          vec3 sat = texture2D(tSat, satUV).rgb;
+          sat = mix(vec3(dot(sat, vec3(0.333))), sat, 1.18);
+          vec3 layers = baked.rgb * baked.rgb * 2.0;
+          vec3 overlay = vec3(layers.g, mix(layers.g, layers.b, 0.42), layers.b);
+          diffuseColor.rgb = (sat * layers.r + overlay) * mix(1.0, 0.92 + 0.16 * micro.r, landM);
+          vec3 landN = normalize(vNW + vec3(-slope.x, 0.0, -slope.y) * 0.36 * uExag);
           gNW = normalize(mix(vec3(0.0, 1.0, 0.0), landN, landM));
         `)
         .replace('#include <roughnessmap_fragment>', /* glsl */`
@@ -939,13 +1038,35 @@ export function createTabletop({
         `)
         .replace('#include <emissivemap_fragment>', /* glsl */`
           #include <emissivemap_fragment>
+          // Use stable mip gradients across the emissive branch and flow bends.
+          vec2 uvCrust = vW.xz / 240.0;
+          vec2 dxCrust = dFdx(uvCrust), dzCrust = dFdy(uvCrust);
           if (baked.a > 0.002) {
-            float pulse = 0.86 + 0.14 * sin(uTime * 1.4 + vW.x * 0.013 + vW.z * 0.007);
-            float nFlow = texture2D(tNoise, vW.xz / 95.0 - vec2(uTime * 0.012, uTime * 0.006)).r;
-            float fissure = 0.32 + 1.15 * smoothstep(0.36, 0.80, 1.0 - abs(2.0 * nFlow - 1.0));
+            float pulse = 0.86 + 0.14 * sin(uTime * 1.4);
+            float molten = smoothstep(0.055, 0.34, baked.a);
+            float crack = 0.0;
+            if (molten > 0.0) {
+              vec2 packedV = textureLod(tFlow, (vW.xz - uDepXZ) / uDepS, 0.0).rg;
+              vec2 velocity = (packedV * 255.0 - 128.0) * (${FLOW_MAX_SPEED} / 127.0);
+              // Crossfade two bounded backtraces so curved paths never stretch
+              // indefinitely or snap at the end of an animation cycle.
+              vec2 phase = fract(uTime / 8.0 + vec2(0.0, 0.5));
+              // Accelerate the small crust features for tabletop legibility only.
+              // The model still owns the timeline, front position and cooling.
+              float activity = uDepOn * smoothstep(0.02, 0.45, uHot);
+              vec2 travel = velocity * (8.0 * 4.0 / 240.0) * activity;
+              float a = textureGrad(tNoise, uvCrust - travel * (phase.x - 0.5), dxCrust, dzCrust).r;
+              // Offset the second pattern to avoid canceling forward motion.
+              vec2 alternate = uvCrust + vec2(0.37, 0.19);
+              float b = textureGrad(tNoise, alternate - travel * (phase.y - 0.5), dxCrust, dzCrust).r;
+              float moving = smoothstep(0.0, 0.16, dot(velocity, velocity)) * activity;
+              float nFlow = mix(a, b, abs(2.0 * phase.x - 1.0));
+              crack = mix(0.52, smoothstep(0.54, 0.92, 1.0 - abs(2.0 * nFlow - 1.0)), moving);
+            }
+            float fissure = mix(0.76, 0.18 + 1.28 * crack, molten);
             float em = baked.a * 3.2 * pulse * fissure;
-            vec3 lCol = mix(vec3(0.88, 0.06, 0.008), vec3(1.0, 0.30, 0.02), clamp(baked.a * 1.5, 0.0, 1.0));
-            lCol = mix(lCol, vec3(1.0, 0.74, 0.22), smoothstep(0.68, 0.98, baked.a));
+            vec3 lCol = mix(vec3(0.78, 0.038, 0.005), vec3(1.0, 0.24, 0.013), molten);
+            lCol = mix(lCol, vec3(1.0, 0.69, 0.16), smoothstep(0.80, 1.0, baked.a) * crack);
             totalEmissiveRadiance += lCol * em;
           }
           if (uCraterGlow > 0.005) {
@@ -959,7 +1080,7 @@ export function createTabletop({
           normal = normalize((viewMatrix * vec4(normalize(uTabletopNMat * gNW), 0.0)).xyz);
         `);
     };
-    terrainMat.customProgramCacheKey = () => 'tabletop-fast-terrain-v4';
+    terrainMat.customProgramCacheKey = () => 'tabletop-fast-terrain-v7';
 
     const terrain = new THREE.Mesh(terrainGeom, terrainMat);
     terrain.frustumCulled = false;
@@ -2079,11 +2200,13 @@ export function createTabletop({
     lastLight = lightName;
     const deg = THREE.MathUtils.degToRad;
     sunDirWorld.setFromSphericalCoords(1, deg(90 - lm.el), deg(lm.az));
+    // Keep terrain and plume lit from the same world direction as the desk rotates.
+    sun.position.copy(sun.target.position).add(sunDirWorld);
     sun.color.set(lm.col);
     sun.intensity = lightName === 'night' ? 1.15 : lightName === 'dusk' ? 3.1 : 3.7;
     hemi.color.set(lm.hs);
     hemi.groundColor.set(lm.hg);
-    hemi.intensity = lightName === 'night' ? 0.42 : lightName === 'dusk' ? 0.76 : 1.25;
+    hemi.intensity = lightName === 'night' ? 0.80 : lightName === 'dusk' ? 1.55 : 1.25;
     renderer.toneMappingExposure = lightName === 'night' ? 1.48 : lightName === 'dusk' ? 1.05 : 0.80;
     if (tabletopEU) {
       tabletopEU.uSunCol.value.copy(sun.color).multiplyScalar(sun.intensity / Math.PI * 1.45);
@@ -2720,28 +2843,29 @@ export function createTabletop({
     }
   }
 
+  function syncTerrain(st) {
+    const lightChanged = st.light && st.light !== lastLight;
+    if (lightChanged) syncLighting(st.light);
+    if (!bakeTerrain) return;
+
+    // Presets change baked lava bounce even when the timeline is paused.
+    const seq = st.seq ?? st.p;
+    if (!lightChanged && seq === lastBakedSeq) return;
+    const now = performance.now();
+    if (!lightChanged && st.playing && lastBakedSeq !== -1 && now - lastBakeAt <= 120) return;
+
+    // Only rampart growth changes summit height. Reuse it across lighting changes.
+    const hKey = uniforms.uParoxState?.value.z.toFixed(4) ?? '';
+    bakeTerrain(hKey !== lastBakedHeightKey);
+    lastBakedHeightKey = hKey;
+    lastBakedSeq = seq;
+    lastBakeAt = now;
+  }
+
   function update(frame, dt = 1 / 72) {
     if (!session) return;
     const st = state();
-
-    if (st.light && st.light !== lastLight) {
-      syncLighting(st.light);
-    }
-
-    // Re-bake terrain cache only when timeline updates (512x512, height pass skipped when dome/era height unchanged)
-    if (bakeTerrain) {
-      const now = performance.now();
-      const seq = st.seq ?? st.p;
-      if (lastBakedSeq !== seq && (lastBakedSeq === -1 || !st.playing || now - lastBakeAt > 120)) {
-        lastBakedSeq = seq;
-        lastBakeAt = now;
-        const ps = uniforms.uParoxState?.value;
-        const hKey = ps ? `${ps.z.toFixed(4)}` : '';
-        const hDirty = lastBakedHeightKey === null || hKey !== lastBakedHeightKey;
-        lastBakedHeightKey = hKey;
-        bakeTerrain(hDirty);
-      }
-    }
+    syncTerrain(st);
 
     const eyeCam = renderer.xr.getCamera(camera);
     eyeCam.getWorldPosition(_camPosW);
@@ -3178,8 +3302,58 @@ export function createTabletop({
       plinthRimMat.opacity = modelAwake ? 0.38 : 0.16;
     }
 
-    // Sync ghost wireframe, crater point light intensity & visibility
     const stNow = state();
+    syncModel(stNow, xrCam);
+
+    // Low-frequency dock redraw: 3D playhead handles 90 Hz motion; progress fill updates at ~120 steps
+    const curSpd = getSpeed ? getSpeed() : (stNow.speed || 1);
+    const dockKey = [
+      Math.round(stNow.p * 120), deskHint(), Math.round(holder.scale.x * 65),
+      stNow.phase,
+      stNow.timeText || '',
+      stNow.clockText || '',
+      stNow.playing ? 1 : 0,
+      stNow.erupting ? 1 : 0,
+      openDrawer || '',
+      hoverDockId || '',
+      activeSlider?.surface === 'dock' ? activeSlider.id : '',
+    ].join('|');
+    const now = performance.now();
+    if (placed && dockKey !== lastDockKey && (!lastDockKey || now - lastDockDraw >= 55)) {
+      lastDockDraw = now;
+      lastDockKey = dockKey;
+      drawDock(stNow);
+    }
+
+    if (openDrawer) {
+      const drawerKey = openDrawer === 'stages'
+        ? [
+          'stages',
+          stNow.phase,
+          stNow.playing ? 1 : 0,
+          stNow.erupting ? 1 : 0,
+          Math.round(curSpd * 100),
+          hoverDrawerId || '',
+        ].join('|')
+        : [
+          'view',
+          Math.round(holder.scale.x * 100),
+          normalizedYawDeg(),
+          Math.round((getExag ? getExag() : (stNow.exag || 1)) * 20),
+          stNow.light || 'day',
+          stNow.ghost ? 1 : 0,
+          hoverDrawerId || '',
+          activeSlider?.surface === 'drawer' ? activeSlider.id : '',
+        ].join('|');
+      if (drawerKey !== lastDrawerKey) {
+        lastDrawerKey = drawerKey;
+        drawDrawer(stNow);
+      }
+    }
+  }
+
+  function syncModel(stNow, xrCam) {
+    // Update the overlay and emissive crater glow.
     if (ghostMesh) {
       ghostMesh.visible = !!stNow.ghost;
       ghostMesh.scale.y = stNow.exag || 1;
@@ -3242,52 +3416,6 @@ export function createTabletop({
         glow.upload();
       }
     }
-
-    // Low-frequency dock redraw: 3D playhead handles 90 Hz motion; progress fill updates at ~120 steps
-    const curSpd = getSpeed ? getSpeed() : (stNow.speed || 1);
-    const dockKey = [
-      Math.round(stNow.p * 120), deskHint(), Math.round(holder.scale.x * 65),
-      stNow.phase,
-      stNow.timeText || '',
-      stNow.clockText || '',
-      stNow.playing ? 1 : 0,
-      stNow.erupting ? 1 : 0,
-      openDrawer || '',
-      hoverDockId || '',
-      activeSlider?.surface === 'dock' ? activeSlider.id : '',
-    ].join('|');
-    const now = performance.now();
-    if (placed && dockKey !== lastDockKey && (!lastDockKey || now - lastDockDraw >= 55)) {
-      lastDockDraw = now;
-      lastDockKey = dockKey;
-      drawDock(stNow);
-    }
-
-    if (openDrawer) {
-      const drawerKey = openDrawer === 'stages'
-        ? [
-          'stages',
-          stNow.phase,
-          stNow.playing ? 1 : 0,
-          stNow.erupting ? 1 : 0,
-          Math.round(curSpd * 100),
-          hoverDrawerId || '',
-        ].join('|')
-        : [
-          'view',
-          Math.round(holder.scale.x * 100),
-          normalizedYawDeg(),
-          Math.round((getExag ? getExag() : (stNow.exag || 1)) * 20),
-          stNow.light || 'day',
-          stNow.ghost ? 1 : 0,
-          hoverDrawerId || '',
-          activeSlider?.surface === 'drawer' ? activeSlider.id : '',
-        ].join('|');
-      if (drawerKey !== lastDrawerKey) {
-        lastDrawerKey = drawerKey;
-        drawDrawer(stNow);
-      }
-    }
   }
 
   function renderPreview(cam) {
@@ -3299,27 +3427,10 @@ export function createTabletop({
       placed = true;
     }
     const stNow = state ? state() : { p: 0.48, clock: 1200, exag: 1, light: 'day', seq: 0 };
-    if (bakeTerrain) {
-      const seq = stNow.seq ?? stNow.p;
-      if (lastBakedSeq !== seq) {
-        lastBakedSeq = seq;
-        const ps = uniforms.uParoxState?.value;
-        const hKey = ps ? `${ps.x.toFixed(3)},${ps.y.toFixed(3)},${ps.z.toFixed(3)}` : '';
-        const hDirty = lastBakedHeightKey === null || hKey !== lastBakedHeightKey;
-        lastBakedHeightKey = hKey;
-        bakeTerrain(hDirty);
-      }
-    }
-    holder.updateMatrixWorld(true);
-    tableNormalMat.value.getNormalMatrix(holder.matrixWorld);
-    if (euUniforms && smoke && glow) {
-      const me = cam.matrixWorld.elements;
-      euUniforms.uCamR.value.set(me[0], me[1], me[2]);
-      euUniforms.uCamU.value.set(me[4], me[5], me[6]);
-      euUniforms.uCamB.value.set(me[8], me[9], me[10]);
-      smoke.upload(cam.position);
-      glow.upload();
-    }
+    syncTerrain(stNow);
+    cam.updateMatrixWorld(true);
+    _camPosW.setFromMatrixPosition(cam.matrixWorld);
+    syncModel(stNow, cam);
     renderer.render(scene, cam);
   }
 

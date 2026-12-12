@@ -47,6 +47,8 @@ const {
   isDeskSurface,
   applyDeskGesture,
   buildTabletopTerrainGeometry,
+  packTerrainNoise,
+  bakeFlowVelocity,
   HAND_JOINTS,
   HAND_BONES,
   createPalmOccluderGeometry,
@@ -132,4 +134,51 @@ test('hand occlusion topology covers all 25 WebXR joints and builds a valid palm
   const palm = createPalmOccluderGeometry();
   assert.equal(palm.attributes.position.count, 18);
   assert.equal(palm.index.length, 96);
+});
+
+test('tabletop noise preserves height and wraps signed slopes across tile boundaries', () => {
+  const data = new Uint8Array(16);
+  data[0] = 255;
+  const packed = packTerrainNoise(data, 4);
+  const pixel = (x, y) => Array.from(packed.slice((y * 4 + x) * 4, (y * 4 + x + 1) * 4));
+  assert.deepEqual(pixel(0, 0), [255, 128, 128, 255]);
+  assert.deepEqual(pixel(1, 0), [0, 1, 128, 255]);
+  assert.deepEqual(pixel(3, 0), [0, 255, 128, 255]);
+  assert.deepEqual(pixel(0, 1), [0, 128, 1, 255]);
+  assert.deepEqual(pixel(0, 3), [0, 128, 255, 255]);
+  assert.deepEqual(pixel(2, 2), [0, 128, 128, 255]);
+});
+
+test('flow map follows bends and speed, leaving distant terrain stationary', () => {
+  const points = [
+    { x: -100, z: 300, t: 0, s: 0 },
+    { x: 100, z: 300, t: 50, s: 200 },
+    { x: 100, z: 100, t: 150, s: 400 },
+  ];
+  const map = bakeFlowVelocity([{ points }], 64, 640, -205, -105);
+  const at = (x, z) => {
+    const k = 2 * (((z + 100) / 10) * 64 + (x + 200) / 10);
+    return [map[k], map[k + 1]].map(v => (v - 128) * 5.2 / 127);
+  };
+  const [vx, vz] = at(0, 300);
+  assert.ok(Math.abs(vx - 4) < 0.03 && vz === 0);
+  const [wx, wz] = at(100, 200);
+  assert.ok(wx === 0 && Math.abs(wz + 2) < 0.03);
+  assert.deepEqual(at(-100, 0), [0, 0]);
+  assert.deepEqual(at(0, 300), at(0, 320));
+  assert.ok(at(0, 350)[0] < vx);
+});
+
+test('flow map clips outside the domain and skips degenerate segments', () => {
+  const points = [
+    { x: -50, z: 5, t: 0, s: 0 },
+    { x: 50, z: 5, t: 25, s: 100 },
+    { x: 50, z: 5, t: 25, s: 100 },
+  ];
+  const map = bakeFlowVelocity([{ points }], 16, 160, 0, 0);
+  assert.equal(map.length, 16 * 16 * 2);
+  assert.ok(map[0] > 128);
+  assert.equal(map[1], 128);
+  assert.equal(map.at(-2), 128);
+  assert.ok(bakeFlowVelocity([], 8, 160, 0, 0).every(v => v === 128));
 });
